@@ -1220,6 +1220,7 @@ def midterm_report_pdf(request, student_id=None):
     return FileResponse(buf, as_attachment=True, filename=filename)
 
 
+@method_decorator(perm_required('gradebook.change_studentreportcard'), name='dispatch')
 class ReportCardForm(LoginRequiredMixin, SessionWizardView):
     template_name = "partials/gradebook/report_card.html"
 
@@ -5595,6 +5596,7 @@ def get_subjects_cpmp(request):
     return render(request, "partials/gradebook/cpmp_partials/subject.html", context)
 
 
+@method_decorator(perm_required('gradebook.change_reportcardgrade'), name='dispatch')
 class RPCCommentsForm(LoginRequiredMixin, SessionWizardView):
     template_name = "partials/gradebook/rp_comments.html"
 
@@ -8815,6 +8817,7 @@ def student_transcript_select(request):
 #         'selected_cpmp': selected_cpmp,
 #     })
 
+@method_decorator(perm_required('gradebook.change_reportcardnarrationtemplate'), name='dispatch')
 class FinalRPCNarrationForm(LoginRequiredMixin, SessionWizardView):
     template_name = "partials/gradebook/rpc_final_narration.html"
 
@@ -9018,6 +9021,7 @@ def rpc_narr_table(request):
 
 
 @login_required
+@perm_required('gradebook.change_reportcardnarrationtemplate')
 def rpc_narr_edit(request, pk):
     # the row clicked in the table decides which subject/level pair gets edited
     instance = get_object_or_404(narr_scope(request.user).select_related('subject', 'level'), pk=pk)
@@ -9108,6 +9112,348 @@ def rpc_narr_del(request, pk):
         deleted, _ = narrations.delete()
         messages.success(request, f"Deleted {deleted} narration template(s).")
         return redirect('rp-narration-table')       # <- your table's url name
+
+    return render(request, 'partials/gradebook/grade_entry_delconf.html', {
+        'narration': narration,
+        'narrations': narrations,
+    })
+def behaviour_narr_access(user):      # <- who may use these templates (change this line only)
+    return user.is_authenticated and (user.is_staff or user.is_superuser or Class.objects.filter(teacher__user=user).exists())
+
+
+def behaviour_narr_scope(user):
+    qs = ReportcardRubricTemplate.objects.filter(type='B')
+    return qs if behaviour_narr_access(user) else qs.none()
+
+
+class BehaviourNarrationWizard(LoginRequiredMixin, SessionWizardView):
+    template_name = "partials/gradebook/behaviour_narr.html"
+
+    form_list = [
+        ("0", GetBehaviourRubricNarration),
+        ("1", RubricBehaviourNarrationCreateFormFormset),
+    ]
+
+    def get_context_data(self, form, **kwargs):
+        context = super().get_context_data(form=form, **kwargs)
+        data0 = self.get_cleaned_data_for_step('0')
+        if data0:
+            context.update({
+                'selected_academic_year': data0.get('academic_year'),
+                'selected_rubric': data0.get('rubric'),
+                'selected_period': data0.get('period'),
+            })
+        return context
+
+    def done(self, form_list, **kwargs):
+        data0, data1 = form_list[0].cleaned_data, form_list[1].cleaned_data
+        texts = {code: data1[f'text_{code}'] for code, _ in GRADE_CHOICES}
+        lookup = {'academic_year': data0['academic_year'], 'rubric': data0['rubric'], 'type': 'B'}
+        is_new = not ReportcardRubricTemplate.objects.filter(**lookup).exists()
+
+        to_update = []
+        with transaction.atomic():
+            rows = []
+            for code, text in texts.items():
+                row, _ = ReportcardRubricTemplate.objects.update_or_create(
+                    **lookup, lookup_grade=code, defaults={'text': text},
+                )
+                rows.append(row)
+
+            # optional: re-apply the texts to grades that already exist (mid + final, same as the signals)
+            if data0['period']:
+                reports = StudentBehaviourReport.objects.filter(
+                    rubric=data0['rubric'],
+                    behaviour__academic_year=data0['academic_year'],
+                    behaviour__period=data0['period'],
+                ).select_related('student__registration_data')
+                if not (is_new or data1['overwrite']):
+                    reports = reports.filter(Q(description__isnull=True) | Q(description=''))
+                for r in reports:
+                    text = texts.get(r.grade)
+                    if not text:
+                        continue
+                    reg = r.student.registration_data
+                    r.description = text.replace("[Nama Siswa]", f"{reg.first_name} {reg.last_name}")
+                    to_update.append(r)
+                StudentBehaviourReport.objects.bulk_update(to_update, ['description'], batch_size=200)
+
+            log_activity(
+                self.request.user, rows[0], 'add' if is_new else 'change',
+                f"{'Created' if is_new else 'Updated'} behaviour narration templates for "
+                f"{data0['rubric'].get_type_display()} / {data0['academic_year']}, "
+                f"applied to {len(to_update)} existing narration(s)"
+            )
+
+        messages.success(
+            self.request,
+            f"Saved behaviour narration templates for {data0['rubric'].get_type_display()} / {data0['academic_year']} "
+            f"and applied them to {len(to_update)} existing narration(s)."
+        )
+        return redirect('behaviour-narr-create')
+
+
+@login_required
+def behaviour_narr_table(request):
+    narr_data = behaviour_narr_scope(request.user)
+
+    order_field, sort_by, sort_dir = get_sort_params(request, {
+        'year': 'year_name',
+        'rubric': 'rubric_name',
+    }, default_sort='year')
+
+    narr_data = apply_filters(narr_data, request, {
+        'academic_year': 'academic_year_id',
+        'rubric': 'rubric_id',
+    })
+
+    search_query = request.GET.get('q', '')
+    if search_query:
+        narr_data = narr_data.filter(
+            Q(text__icontains=search_query) |
+            Q(rubric__description__icontains=search_query) |
+            Q(academic_year__year__icontains=search_query)
+        )
+
+    # one row per academic year / rubric pair (its grade texts), like the subject/level rows
+    narr_data = (
+        narr_data
+        .values('academic_year_id', 'rubric_id', year_name=F('academic_year__year'), rubric_name=F('rubric__description'))
+        .annotate(first_id=Min('id'), n_grades=Count('lookup_grade', distinct=True))
+        .order_by(order_field, 'rubric_name')
+    )
+
+    pnation = Paginator(narr_data, 9)
+    pnation_narr_data = pnation.get_page(request.GET.get('page'))
+
+    return render(request, 'partials/gradebook/behaviour_narr_table.html', {
+        'pnation_narr_data': pnation_narr_data,
+        'sort_by': sort_by,
+        'sort_dir': sort_dir,
+        'search_query': search_query,
+        'academic_years': AcademicYear.objects.all(),
+        'rubrics': Rubric.objects.order_by('type', 'index'),
+        'selected_year': request.GET.get('academic_year', ''),
+        'selected_rubric': request.GET.get('rubric', ''),
+    })
+
+
+@login_required
+def behaviour_narr_edit(request, pk):
+    # the row clicked in the table decides which academic year / rubric pair gets edited
+    instance = get_object_or_404(behaviour_narr_scope(request.user).select_related('academic_year', 'rubric'), pk=pk)
+
+    NarrFormSet = modelformset_factory(
+        ReportcardRubricTemplate,
+        fields=['text'],
+        extra=0,
+        widgets={'text': forms.Textarea(attrs={'rows': 4, 'class': 'textarea textarea-bordered w-full'})},
+    )
+    formset = NarrFormSet(
+        request.POST or None,
+        queryset=ReportcardRubricTemplate.objects.filter(
+            academic_year=instance.academic_year, rubric=instance.rubric, type='B'
+        ).order_by('lookup_grade', 'id'),
+    )
+
+    if request.method == 'POST' and formset.is_valid():
+        changed = formset.save()    # only the grade texts that were actually edited
+        if changed:
+            log_activity(request.user, instance, 'change',
+                         f"Updated behaviour narration templates for {instance.rubric.get_type_display()} / {instance.academic_year} "
+                         f"(grade {', '.join(o.lookup_grade for o in changed)})")
+        messages.success(request, f"Saved behaviour narration templates for {instance.rubric.get_type_display()} / {instance.academic_year}.")
+        return redirect('behaviour-narr-table')
+
+    return render(request, 'partials/gradebook/behaviour_narr_edit.html', {'formset': formset, 'instance': instance})
+
+
+@login_required
+def behaviour_narr_del(request, pk):
+    if not (request.user.is_staff or request.user.is_superuser):    # same as the delete icon: admins only
+        raise Http404
+
+    narration = get_object_or_404(behaviour_narr_scope(request.user).select_related('academic_year', 'rubric'), pk=pk)
+
+    # the whole academic year / rubric pair (all its grades), same as one row in the table
+    narrations = ReportcardRubricTemplate.objects.filter(
+        academic_year=narration.academic_year, rubric=narration.rubric, type='B'
+    )
+
+    if request.method == 'POST':
+        log_activity(request.user, narration, 'delete',
+                     f"Deleted behaviour narration templates for {narration.rubric.get_type_display()} / {narration.academic_year}")
+        deleted, _ = narrations.delete()
+        messages.success(request, f"Deleted {deleted} narration template(s).")
+        return redirect('behaviour-narr-table')
+
+    return render(request, 'partials/gradebook/grade_entry_delconf.html', {
+        'narration': narration,
+        'narrations': narrations,
+    })
+
+
+# DORM NARRATION
+class DormNarrationWizard(LoginRequiredMixin, SessionWizardView):
+    template_name = "partials/gradebook/dorm_narr.html"
+
+    form_list = [
+        ("0", GetDormRubricNarration),
+        ("1", RubricDormNarrationCreateFormFormset),
+    ]
+
+    def get_context_data(self, form, **kwargs):
+        context = super().get_context_data(form=form, **kwargs)
+        data0 = self.get_cleaned_data_for_step('0')
+        if data0:
+            context.update({
+                'selected_academic_year': data0.get('academic_year'),
+                'selected_rubric': data0.get('rubric'),
+                'selected_period': data0.get('period'),
+            })
+        return context
+
+    def done(self, form_list, **kwargs):
+        data0, data1 = form_list[0].cleaned_data, form_list[1].cleaned_data
+        texts = {code: data1[f'text_{code}'] for code, _ in GRADE_CHOICES}
+        lookup = {'academic_year': data0['academic_year'], 'rubric': data0['rubric'], 'type': 'D'}
+        is_new = not ReportcardRubricTemplate.objects.filter(**lookup).exists()
+
+        to_update = []
+        with transaction.atomic():
+            rows = []
+            for code, text in texts.items():
+                row, _ = ReportcardRubricTemplate.objects.update_or_create(
+                    **lookup, lookup_grade=code, defaults={'text': text},
+                )
+                rows.append(row)
+
+            # optional: re-apply the texts to grades that already exist (mid + final, same as the signals)
+            if data0['period']:
+                reports = StudentDormitoryReport.objects.filter(
+                    rubric=data0['rubric'],
+                    behaviour__academic_year=data0['academic_year'],
+                    behaviour__period=data0['period'],
+                ).select_related('student__registration_data')
+                if not (is_new or data1['overwrite']):
+                    reports = reports.filter(Q(description__isnull=True) | Q(description=''))
+                for r in reports:
+                    text = texts.get(r.grade)
+                    if not text:
+                        continue
+                    reg = r.student.registration_data
+                    r.description = text.replace("[Nama Siswa]", f"{reg.first_name} {reg.last_name}")
+                    to_update.append(r)
+                StudentDormitoryReport.objects.bulk_update(to_update, ['description'], batch_size=200)
+
+            log_activity(
+                self.request.user, rows[0], 'add' if is_new else 'change',
+                f"{'Created' if is_new else 'Updated'} dormitory behaviour narration templates for "
+                f"{data0['rubric'].get_type_display()} / {data0['academic_year']}, "
+                f"applied to {len(to_update)} existing narration(s)"
+            )
+
+        messages.success(
+            self.request,
+            f"Saved dormitory behaviour narration templates for {data0['rubric'].get_type_display()} / {data0['academic_year']} "
+            f"and applied them to {len(to_update)} existing narration(s)."
+        )
+        return redirect('dorm-narr-create')
+
+
+@login_required
+def dorm_narr_table(request):
+    narr_data = dorm_narr_scope(request.user)
+
+    order_field, sort_by, sort_dir = get_sort_params(request, {
+        'year': 'year_name',
+        'rubric': 'rubric_name',
+    }, default_sort='year')
+
+    narr_data = apply_filters(narr_data, request, {
+        'academic_year': 'academic_year_id',
+        'rubric': 'rubric_id',
+    })
+
+    search_query = request.GET.get('q', '')
+    if search_query:
+        narr_data = narr_data.filter(
+            Q(text__icontains=search_query) |
+            Q(rubric__description__icontains=search_query) |
+            Q(academic_year__year__icontains=search_query)
+        )
+
+    # one row per academic year / rubric pair (its grade texts), like the subject/level rows
+    narr_data = (
+        narr_data
+        .values('academic_year_id', 'rubric_id', year_name=F('academic_year__year'), rubric_name=F('rubric__description'))
+        .annotate(first_id=Min('id'), n_grades=Count('lookup_grade', distinct=True))
+        .order_by(order_field, 'rubric_name')
+    )
+
+    pnation = Paginator(narr_data, 9)
+    pnation_narr_data = pnation.get_page(request.GET.get('page'))
+
+    return render(request, 'partials/gradebook/dorm_narr_table.html', {
+        'pnation_narr_data': pnation_narr_data,
+        'sort_by': sort_by,
+        'sort_dir': sort_dir,
+        'search_query': search_query,
+        'academic_years': AcademicYear.objects.all(),
+        'rubrics': Rubric.objects.order_by('type', 'index'),
+        'selected_year': request.GET.get('academic_year', ''),
+        'selected_rubric': request.GET.get('rubric', ''),
+    })
+
+
+@login_required
+def dorm_narr_edit(request, pk):
+    # the row clicked in the table decides which academic year / rubric pair gets edited
+    instance = get_object_or_404(dorm_narr_scope(request.user).select_related('academic_year', 'rubric'), pk=pk)
+
+    NarrFormSet = modelformset_factory(
+        ReportcardRubricTemplate,
+        fields=['text'],
+        extra=0,
+        widgets={'text': forms.Textarea(attrs={'rows': 4, 'class': 'textarea textarea-bordered w-full'})},
+    )
+    formset = NarrFormSet(
+        request.POST or None,
+        queryset=ReportcardRubricTemplate.objects.filter(
+            academic_year=instance.academic_year, rubric=instance.rubric, type='D'
+        ).order_by('lookup_grade', 'id'),
+    )
+
+    if request.method == 'POST' and formset.is_valid():
+        changed = formset.save()    # only the grade texts that were actually edited
+        if changed:
+            log_activity(request.user, instance, 'change',
+                         f"Updated dormitory behaviour narration templates for {instance.rubric.get_type_display()} / {instance.academic_year} "
+                         f"(grade {', '.join(o.lookup_grade for o in changed)})")
+        messages.success(request, f"Saved dormitory behaviour narration templates for {instance.rubric.get_type_display()} / {instance.academic_year}.")
+        return redirect('dorm-narr-table')
+
+    return render(request, 'partials/gradebook/dorm_narr_edit.html', {'formset': formset, 'instance': instance})
+
+
+@login_required
+def dorm_narr_del(request, pk):
+    if not (request.user.is_staff or request.user.is_superuser):    # same as the delete icon: admins only
+        raise Http404
+
+    narration = get_object_or_404(dorm_narr_scope(request.user).select_related('academic_year', 'rubric'), pk=pk)
+
+    # the whole academic year / rubric pair (all its grades), same as one row in the table
+    narrations = ReportcardRubricTemplate.objects.filter(
+        academic_year=narration.academic_year, rubric=narration.rubric, type='D'
+    )
+
+    if request.method == 'POST':
+        log_activity(request.user, narration, 'delete',
+                     f"Deleted dormitory behaviour narration templates for {narration.rubric.get_type_display()} / {narration.academic_year}")
+        deleted, _ = narrations.delete()
+        messages.success(request, f"Deleted {deleted} narration template(s).")
+        return redirect('dorm-narr-table')
 
     return render(request, 'partials/gradebook/grade_entry_delconf.html', {
         'narration': narration,

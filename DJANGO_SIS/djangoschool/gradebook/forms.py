@@ -3843,52 +3843,30 @@ class RPCNarrationCreateFormFormset(forms.Form):
         )
 
 
-class GetBehaviourRubricNarration(forms.ModelForm):
-    academic_year = forms.ModelChoiceField(queryset=AcademicYear.objects.none())
-    period = forms.ModelChoiceField(queryset=LearningPeriod.objects.none())
+class GetBehaviourRubricNarration(forms.Form):
+    academic_year = forms.ModelChoiceField(queryset=AcademicYear.objects.all())
+    rubric = forms.ModelChoiceField(queryset=Rubric.objects.order_by('type', 'index'))
+    # optional: only used to re-apply the texts to grades that already exist
+    period = forms.ModelChoiceField(
+        queryset=LearningPeriod.objects.filter(period_name__icontains='semester').select_related('academic_year'),
+        required=False, empty_label="- don't apply to existing grades -",
+        label="Apply to existing grades of this period",
+    )
 
-    class Meta:
-        model = ReportcardNarrationTemplate
-        fields = ["level", "subject"]
-
-    def __init__(self, *args, user=None, **kwargs):
+    def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-
-        is_admin = bool(user and (user.is_staff or user.is_superuser))
-        teacher = Teacher.objects.filter(user=user).first() if user and user.is_authenticated else None
-
-        # subject / level come from the logged-in teacher's courses (admins see everything)
-        if is_admin:
-            self.courses = Course.objects.all()
-        elif teacher:
-            self.courses = Course.objects.filter(teacher=teacher)
-        else:
-            self.courses = Course.objects.none()
-
-        self.fields['level'].queryset = GradeLevel.objects.filter(course__in=self.courses).distinct()
-        self.fields['subject'].queryset = Subject.objects.filter(course__in=self.courses).distinct()
-
-        # academic year / period only offer what exists in StudentReportcard
-        self.fields['academic_year'].queryset = AcademicYear.objects.filter(
-            studentreportcard__isnull=False
-        ).distinct()
-        self.fields['period'].queryset = LearningPeriod.objects.filter(
-            studentreportcard__isnull=False, period_name__icontains='semester'
-        ).select_related('academic_year').distinct()
-
+        # Rubric.__str__ is its description, which can be NULL, so build the label ourselves
+        self.fields['rubric'].label_from_instance = lambda r: f"{r.get_type_display()} - {(r.description or '')[:80]}"
         for field in self.fields.values():
             field.widget.attrs['class'] = 'custom-select mb-4'
 
     def clean(self):
         cd = super().clean()
         ay, period = cd.get('academic_year'), cd.get('period')
-        level, subject = cd.get('level'), cd.get('subject')
-
         if ay and period and period.academic_year_id != ay.id:
             self.add_error('period', "This period doesn't belong to the selected academic year.")
-        if level and subject and not self.courses.filter(level=level, subject=subject).exists():
-            self.add_error('subject', "No course for this subject at this level.")
         return cd
+
 
 
 
@@ -3906,3 +3884,10 @@ class RubricBehaviourNarrationCreateFormFormset(forms.Form):
             widget=forms.HiddenInput(),
             label=" ",
         )
+
+class GetDormRubricNarration(GetBehaviourRubricNarration):
+    pass
+
+
+class RubricDormNarrationCreateFormFormset(RubricBehaviourNarrationCreateFormFormset):
+    pass

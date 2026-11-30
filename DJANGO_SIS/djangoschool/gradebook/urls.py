@@ -61,7 +61,7 @@ urlpatterns = [
 
     path('toggle-na-reason/', views.toggle_na_reason, name='toggle_na_reason'),
 
-    # RUBRIC ENTRY
+    # BEHAVIOUR RUBRIC ENTRY
     path('rubric-entry/', views.RubricEntryWizard.as_view(), name="rubric-entry"),
     path('student-behavior-grading/<int:pk>', views.student_behavior_grading, name='student-behavior-grading'),
     path('get-kelas-rubric/', views.get_kelas_rubric, name='get-kelas-rubric'),
@@ -81,6 +81,18 @@ urlpatterns = [
     path('dorm-rubric-edit/<int:pk>', views.dorm_edit, name='dorm-rubric-edit'),
     path('dorm-rubric-delete/<int:pk>', views.dorm_del, name='dorm-rubric-delete'),
     path('dorm-rubric-pdf/<int:pk>', views.dorm_pdf, name='dorm-rubric-pdf'),
+
+    # BEHAVIOUR DESCRIPTION TEMPLATE
+    path("behaviour-narration", views.BehaviourNarrationWizard.as_view(), name="behaviour-narr"),
+    path("behaviour-narration-table", views.behaviour_narr_table, name="behaviour-narr-table"),
+    path("behaviour-narration-edit/<int:pk>", views.behaviour_narr_edit, name="behaviour-narr-edit"),
+    path("behaviour-narration-del/<int:pk>", views.behaviour_narr_del, name="behaviour-narr-del"),
+
+    # DORM DESCRIPTION TEMPLATE
+    path("dorm-narration", views.DormNarrationWizard.as_view(), name="dorm-narr"),
+    path("dorm-narration-table", views.dorm_narr_table, name="dorm-narr-table"),
+    path("dorm-narration-edit/<int:pk>", views.dorm_narr_edit, name="dorm-narr-edit"),
+    path("dorm-narration-del/<int:pk>", views.dorm_narr_del, name="dorm-narr-del"),
 
     # EXTRA REPORT
     path('extra-report/', views.ExtraReportWizard.as_view(), name='extra-report'),
