@@ -4117,6 +4117,7 @@ def get_effective_weightings(academic_year, level, period, is_mid, subject):
     return base.filter(subject=subject) or base.filter(subject__isnull=True)
 
 
+# UPDATED ON 03-12-2026
 def calculate_student_averages_optimized(academic_year, subject, level, is_mid, period):
     weightings = get_effective_weightings(academic_year, level, period, is_mid, subject)
     if not weightings:
@@ -4124,9 +4125,13 @@ def calculate_student_averages_optimized(academic_year, subject, level, is_mid, 
 
     # {assignment_type_id: weight} and {assignment_type_id: short_name}
     weight_map, label_map = {}, {}
+    total_weight = 0.0
     for w in weightings:
         name = w.assignment.short_name
+        if name == 'ACT' and not subject.is_activity:
+            continue  # global ACT row (0.99 + 0.01) is for activity subjects only
         weight = float(w.weight)
+        total_weight += weight  # raw value, before the ACT +0.01 tweak
         if name == 'ACT' and w.subject_id is None:
             weight += 0.01  # kept from the old code
         weight_map[w.assignment_id] = weight
@@ -4180,22 +4185,17 @@ def calculate_student_averages_optimized(academic_year, subject, level, is_mid, 
             'score': float(r['score']),
         })
 
-    # UAS also counts the saved UTS score
+    # UAS: carried UTS takes whatever weight is left so the total reaches 100%
     uts_weight, uts_scores = 0.0, {}
     if not is_mid and not subject.is_activity:
-        uts_row = next(
-            (w for w in get_effective_weightings(academic_year, level, period, True, subject)
-             if w.assignment.short_name == 'SUMM'),
-            None,
-        )
-        if uts_row:
-            uts_weight = float(uts_row.weight)
-
-        uts_grades = ReportcardGrade.objects.filter(
-            reportcard__academic_year=academic_year, reportcard__period=period,
-            reportcard__is_mid=True, subject=subject,
-        ).values_list('reportcard__student_id', 'final_score')
-        uts_scores = {student_id: float(score) for student_id, score in uts_grades}
+        uts_weight = max(0.0, round(1 - total_weight, 2))
+        uts_scores = {
+            s_id: float(score)
+            for s_id, score in ReportcardGrade.objects.filter(
+                reportcard__academic_year=academic_year, reportcard__period=period,
+                reportcard__is_mid=True, subject=subject,
+            ).values_list('reportcard__student_id', 'final_score')
+        }
 
     students = Student.objects.in_bulk(list(current))
     courses = {
@@ -4244,8 +4244,7 @@ def calculate_student_averages_optimized(academic_year, subject, level, is_mid, 
             'level': level,
             'raw_avg': sum(type_avgs.values()) / len(type_avgs),
             'weighted_avg': weighted_avg,
-            # 'final_score_preview': min(100, math.ceil(round(weighted_avg, 2))),  # round UP, capped at 100
-            'final_score_preview': min(100, round(weighted_avg)),  # round UP, capped at 100
+            'final_score_preview': min(100, round(weighted_avg)),
             'period': period,
             'breakdown': breakdown,
             'term_breakdown': term_breakdown,

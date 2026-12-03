@@ -89,17 +89,17 @@
     </div>
 
     <div class="card-actions justify-center">
-        <div class="join">
-            {% if pnation_left.has_previous %}
-            <a class="join-item btn" href="?{% querystring page=1 %}"><<</a>
-            <a class="join-item btn" href="?{% querystring page=pnation_left.previous_page_number %}"><</a>
-            {% endif %}
-            <span class="join-item btn btn-disabled">Page {{ pnation_left.number }} of {{ pnation_left.paginator.num_pages }}</span>
-            {% if pnation_left.has_next %}
-            <a class="join-item btn" href="?{% querystring page=pnation_left.next_page_number %}">></a>
-            <a class="join-item btn" href="?{% querystring page=pnation_left.paginator.num_pages %}">>></a>
-            {% endif %}
-        </div>
+<div class="join">
+    {% if pnation_left.has_previous %}
+    <a class="join-item btn" href="{% querystring page=1 %}">&laquo;</a>
+    <a class="join-item btn" href="{% querystring page=pnation_left.previous_page_number %}">&lsaquo;</a>
+    {% endif %}
+    <span class="join-item btn btn-disabled">Page {{ pnation_left.number }} of {{ pnation_left.paginator.num_pages }}</span>
+    {% if pnation_left.has_next %}
+    <a class="join-item btn" href="{% querystring page=pnation_left.next_page_number %}">&rsaquo;</a>
+    <a class="join-item btn" href="{% querystring page=pnation_left.paginator.num_pages %}">&raquo;</a>
+    {% endif %}
+</div>
     </div>
 </div>
 {% endblock %}
