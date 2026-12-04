@@ -52,6 +52,7 @@ from django.contrib.auth.views import redirect_to_login
 from collections import defaultdict
 import math
 from django.utils.decorators import method_decorator
+from django.utils.html import escape
 
 
 
@@ -1987,7 +1988,15 @@ class ReportCardGradeSummary(LoginRequiredMixin, ReportView):
         elements.append(meta_table)
         elements.append(Spacer(0, 0.3 * cm))
         elements.append(table)
+        elements.append(Spacer(0, 0.3 * cm))
 
+
+        # KETERANGAN NAMA MATPEL PANJANG DAN PENDEK
+        subj = Subject.objects.all()
+        legend = " | ".join(
+            f"<b>{escape(s.subject_name)}</b>&nbsp;=&nbsp;{escape(s.short_name)}" for s in subj
+        )
+        elements.append(Paragraph(f"Keterangan: {legend}", styles['label']))
         doc.build(elements, onFirstPage=get_pdf_header, onLaterPages=get_pdf_header)
 
         pdf = buffer.getvalue()
