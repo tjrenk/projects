@@ -329,6 +329,19 @@
     <script defer src="/static_files/admin/js/SelectBox.js"></script>
     <script src="/static_files/admin/js/admin/dashboard.js"></script>
 
+    <dialog id="modal" class="modal-box">
+  <div id="modal-body"></div>
+  <form method="dialog"></form>
+</dialog>
+
+<script>
+  const modal = document.getElementById("modal");
+  document.body.addEventListener("htmx:afterSwap", e => {
+    if (e.detail.target.id === "modal-body" && !modal.open) modal.showModal();
+  });
+  document.body.addEventListener("closeModal", () => modal.close());
+</script>
+
     {% block extrajs %}{% endblock %}
 </body>
 

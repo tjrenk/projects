@@ -34,12 +34,19 @@
                             <td>{{ rc.period }}</td>
                             <td>{{ rc.is_mid|yesno:"Yes,No" }}</td>
                             <td>{{ rc.level }}</td>
-                            <td>
-                                <a href="{% url 'midterm-report-pdf' rc.id %}" target="_blank"
-                                   class="btn btn-xs btn-primary">
-                                    <i class="fa-solid fa-file-pdf"></i> Print
-                                </a>
-                            </td>
+<!--                            <td>-->
+<!--                                <a href="{% url 'midterm-report-pdf' rc.id %}" target="_blank"-->
+<!--                                   class="btn btn-xs btn-primary">-->
+<!--                                    <i class="fa-solid fa-file-pdf"></i> Print-->
+<!--                                </a>-->
+<!--                            </td>-->
+<!--                        </tr>-->
+<td>
+    <button hx-get="{% url 'set-print-rpc-date' rc.id %}" hx-target="#modal-body"
+            class="btn btn-xs btn-primary">
+        <i class="fa-solid fa-file-pdf"></i> Print
+    </button>
+</td>
                         </tr>
                         {% empty %}
                         <tr><td colspan="6" class="text-center">No report cards found.</td></tr>

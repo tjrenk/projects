@@ -1,0 +1,9 @@
+<h1 class="text-xl font-medium"><strong>Set Report Distribution Date</strong></h1>
+<form method="get" action="{{ print_url }}" target="_blank" onsubmit="modal.close()">
+  {% if student_id %}<input type="hidden" name="student" value="{{ student_id }}">{% endif %}
+  {{ form.as_p }}
+  <div class="modal-action">
+    <button formmethod="dialog" formnovalidate class="btn btn-sm btn-ghost">Close</button>
+    <button class="btn btn-sm btn-primary">Print</button>
+  </div>
+</form>

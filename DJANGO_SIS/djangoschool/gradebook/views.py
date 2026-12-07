@@ -1221,7 +1221,7 @@ def midterm_report_pdf(request, student_id=None):
     return FileResponse(buf, as_attachment=True, filename=filename)
 
 
-@method_decorator(perm_required('gradebook.change_studentreportcard'), name='dispatch')
+# @method_decorator(perm_required('gradebook.change_studentreportcard'), name='dispatch')
 class ReportCardForm(LoginRequiredMixin, SessionWizardView):
     template_name = "partials/gradebook/report_card.html"
 
@@ -2773,6 +2773,7 @@ class RubricEntryWizard(LoginRequiredMixin, SessionWizardView):
         return redirect('rubric-entry')
 
 
+# @login_required
 def get_kelas_rubric(request):
     teacher_id = request.GET.get('0-teacher') or request.GET.get('teacher')
     level_id = request.GET.get('0-level') or request.GET.get('level')
@@ -2787,6 +2788,7 @@ def get_kelas_rubric(request):
     }
     return render(request, "partials/gradebook/rubric_entry_partials/kelas.html", context)
 
+# @login_required
 def get_levels_rubric(request):
     teacher_id = request.GET.get('0-teacher') or request.GET.get('teacher')
     if teacher_id:
@@ -2798,6 +2800,7 @@ def get_levels_rubric(request):
     response['HX-Trigger'] = 'levelsLoaded'
     return response
 
+# @login_required
 def get_teachers_rubric(request):
     period_id = request.GET.get('0-period') or request.GET.get('period')
     selected_teacher = request.GET.get('0-teacher') or request.GET.get('teacher')
@@ -3078,6 +3081,11 @@ def rb_edit(request, pk):
         'breadcrumb_extra': str(student)
     })
 
+def set_print_rubric_date(request, pk):
+    form = RPCPrintDate(initial={"date": timezone.localdate()})
+    return render(request, "partials/gradebook/rubric_entry_partials/set_print_date/rubric_set_print_date.html",
+                  {"form": form, "pk": pk, "student_id": request.GET.get("student")})
+
 @login_required
 def rb_del(request, pk):
     behaviour = get_object_or_404(
@@ -3129,6 +3137,10 @@ def rb_pdf(request, pk):
 
     headmaster = HeadMaster.objects.first()
     homeroom_teacher = student_class.kelas.teacher if student_class else None
+
+    form = RPCPrintDate(request.GET)
+    set_date = form.cleaned_data["date"] if form.is_valid() else timezone.localdate()
+    signing_date = f"{set_date.day} {INDONESIAN_MONTHS[set_date.month]} {set_date.year}"
 
     buf = io.BytesIO()
     F4 = (21.0 * cm, 33.0 * cm)
@@ -3576,7 +3588,7 @@ def student_act_extra_grading(request, pk):
     }
     return render(request, 'partials/gradebook/report_extra_extrac_grade.html', context)
 
-
+@login_required
 def student_act_other_grading(request, pk):
     """View for grading individual student behavior using rubrics and indicators"""
     try:
@@ -3711,6 +3723,7 @@ def student_act_other_grading(request, pk):
     return render(request, 'partials/gradebook/report_extra_other_grade.html', context)
 
 
+@login_required
 def report_extra_table(request):
     order_field, sort_by, sort_dir = get_sort_params(request, {
         'student':       'reportcard__student__registration_data__first_name',
@@ -3830,6 +3843,7 @@ def report_extra_edit(request, pk):
     })
 
 
+@login_required
 def report_extra_del(request, pk):
     extra = get_object_or_404(StudentReportExtra, pk=pk)
     if request.method == 'POST':
@@ -3844,7 +3858,7 @@ def report_extra_del(request, pk):
     return render(request, 'partials/gradebook/grade_entry_delconf.html', context)
 
 
-
+# @login_required
 def get_period_extra(request):
     acayear_id = request.GET.get('0-academic_year') or request.GET.get('academic_year')
     teacher_id = request.GET.get('0-teacher') or request.GET.get('1-teacher') or request.GET.get('teacher')
@@ -3858,6 +3872,7 @@ def get_period_extra(request):
 
     return render(request, "partials/gradebook/reportextra_partials/period.html", {'periods': period})
 
+# @login_required
 def get_teachers_extra(request):
     period_id = request.GET.get('0-period') or request.GET.get('period')
     user = request.user
@@ -3871,6 +3886,7 @@ def get_teachers_extra(request):
     context = {'teachers': teachers}
     return render(request, "partials/gradebook/reportextra_partials/teacher.html", context)
 
+# @login_required
 def get_kelas_extra(request):
     teacher_id = request.GET.get('0-teacher') or request.GET.get('teacher')
     selected_kelas = request.GET.get('0-kelas') or request.GET.get('kelas')
@@ -3887,13 +3903,13 @@ def get_kelas_extra(request):
 
     return render(request, "partials/gradebook/reportextra_partials/kelas.html", context)
 
-
+# @login_required
 def get_level_extra(request):
     levels = GradeLevel.objects.all()
     context = {'levels': levels}
     return render(request, "partials/gradebook/reportextra_partials/level.html", context)
 
-
+# @login_required
 def get_act_subj(request):
     kelas_id = request.GET.get('0-kelas') or request.GET.get('kelas')
     selected_extra_info = request.GET.get('0-subject') or request.GET.get('subject')
@@ -4069,6 +4085,7 @@ def get_act_subj(request):
 #         return render(self.request, "partials/gradebook/assignment_avg_result.html", context)
 
 
+# @login_required
 def get_subject_totalg(request):
     subject_id = request.GET.get('subject_id')
     if subject_id:
@@ -4079,6 +4096,7 @@ def get_subject_totalg(request):
     return render(request, "partials/gradebook/totalgrade_partials/subject.html", {'subject': subject})
 
 
+# @login_required
 def get_academic_year_totalg(request):
     acayear_id = request.GET.get('0-academic_year') or request.GET.get('academic_year')
     selected_subject = request.GET.get('0-subject') or request.GET.get('subject')
@@ -4089,14 +4107,14 @@ def get_academic_year_totalg(request):
 
     return render(request, "partials/gradebook/totalgrade_partials/academic_year.html", {'periods': periods})
 
-
+# @login_required
 def get_period_tgrade(request):
     acayear_id = request.GET.get('0-academic_year') or request.GET.get('academic_year')
     period = LearningPeriod.objects.filter(academic_year_id=acayear_id, period_name__icontains='semester')
     context = {'period': period}
     return render(request, "partials/gradebook/totalgrade_partials/period.html", context)
 
-
+# @login_required
 def assignm_avg(request):
     user = request.user
     teach = Teacher.objects.filter(user=user).first()
@@ -4114,6 +4132,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 # KALKULASI NILAI AKHIR (UTS & UAS)
 # CATATAN: SELURUH KODINGAN PERHITUNGAN SUDAH DIREVAMP BIAR LEBIH SIMPLE DAN OPTIMIZED (niatnya sih gitu ya)
 # KALO ADA MASALAH BOLEH DI RESTORE DARI FILE VIEWS.PY DALAM REPO GITHUB SEBELUM TANGGAL 16 OKT 2026
+# @login_required
 def get_effective_weightings(academic_year, level, period, is_mid, subject):
     """
     Weighting rows for this subject. Uses the subject-specific rows if any exist,
@@ -5209,6 +5228,7 @@ def pdev_edit(request, pk):
         'breadcrumb_extra': str(reportcard)
     })
 
+@login_required
 def pdev_del(request, pk):
     pdev = get_object_or_404(ReportcardPersonalDev, pk=pk)
     if request.method == 'POST':
@@ -5223,7 +5243,14 @@ def pdev_del(request, pk):
     }
     return render(request, 'partials/gradebook/grade_entry_delconf.html', context)
 
+@login_required
+def set_print_pdev_date(request, pk):
+    return render(request, "partials/gradebook/print_date_modal.html", {
+        "form": RPCPrintDate(initial={"date": timezone.localdate()}),
+        "print_url": reverse("pdev-print", args=[pk]),  # ← check your real URL name
+    })
 
+@login_required
 def print_pdev_pdf(request, pk):
     instance = get_object_or_404(
         ReportcardPersonalDev.objects.select_related(
@@ -5261,6 +5288,10 @@ def print_pdev_pdf(request, pk):
     F4 = (21.0 * cm, 33.0 * cm)
     page_width, page_height = F4
     header_height = get_pdf_header_height(page_width)
+
+    form = RPCPrintDate(request.GET)
+    set_date = form.cleaned_data["date"] if form.is_valid() else timezone.localdate()
+    signing_date = f"{set_date.day} {INDONESIAN_MONTHS[set_date.month]} {set_date.year}"
 
     doc = SimpleDocTemplate(
         buf,
@@ -5604,7 +5635,7 @@ def get_subjects_cpmp(request):
     return render(request, "partials/gradebook/cpmp_partials/subject.html", context)
 
 
-@method_decorator(perm_required('gradebook.change_reportcardgrade'), name='dispatch')
+# @method_decorator(perm_required('gradebook.change_reportcardgrade'), name='dispatch')
 class RPCCommentsForm(LoginRequiredMixin, SessionWizardView):
     template_name = "partials/gradebook/rp_comments.html"
 
@@ -5881,6 +5912,7 @@ def teacher_notes_edit(request, pk):
         'breadcrumb_extra': str(student)
     })
 
+@login_required
 def teacher_notes_del(request, pk):
     src = get_object_or_404(ReportcardGrade, pk=pk)
     if request.method == 'POST':
@@ -6312,7 +6344,14 @@ class HomeroomAssignmentMonitor(LoginRequiredMixin, ReportView):
         "course__subject__subject_name",
     ]
 
+# @login_required
+def set_print_rpc_date(request, pk):
+    form = RPCPrintDate(initial={"date": timezone.localdate()})
+    return render(request, "partials/gradebook/assignment_avg_partials/rpc_print/rpc_set_print_date.html",
+                  {"form": form, "pk": pk})
 
+
+@login_required
 def midterm_reportcard_pdf(request, pk):
     parent_head = get_object_or_404(StudentReportcard, pk=pk)
     current_course = parent_head.course
@@ -6321,6 +6360,8 @@ def midterm_reportcard_pdf(request, pk):
 
     user = request.user
     date = datetime.now().strftime("%d %B %Y, %H:%M")
+
+
 
     active_members = CourseMember.objects.filter(course=current_course, is_active=True)
     for member in active_members:
@@ -6447,6 +6488,10 @@ def print_midterm_report(request, pk):
     student_class = ClassMember.objects.filter(
         student=student, is_active=True
     ).select_related('kelas').first()
+
+    form = RPCPrintDate(request.GET)
+    set_date = form.cleaned_data["date"] if form.is_valid() else timezone.localdate()
+    signing_date = f"{set_date.day} {INDONESIAN_MONTHS[set_date.month]} {set_date.year}"
 
     # A. SIKAP — same pattern as rb_pdf
     behaviour_session = ReportcardBehaviour.objects.filter(
@@ -6809,6 +6854,7 @@ def print_midterm_report(request, pk):
     # Signatures
     sig_data = [
         ['',f"Jakarta, {signing_date}"],
+        # ['', f"Jakarta, {print_date}"],
         ['Orang Tua/Wali', 'Wali Kelas,'],
         ['Peserta Didik,', ''],
         ['', ''],
@@ -6962,10 +7008,12 @@ def midterm_report_select(request):
 
 from django.views.decorators.http import require_POST
 @require_POST
+@login_required
 def delete_cpmp_single(request, pk):
     CapaianPemelajaranMataPelajaran.objects.filter(pk=pk).delete()
     return HttpResponse(status=200)
 
+@login_required
 def get_cpmp_edit(request):
     form = GetCpmpListForEdit(user=request.user)
     acayear_id = request.GET.get('academic_year')
@@ -7021,6 +7069,7 @@ def _rerender_cpmp_edit(request):
 from django.contrib import messages
 
 @require_POST
+@login_required
 def save_cpmp_list(request):
     formset = CpmpFormSet(request.POST, prefix='cpmp')
     cpmp = CapaianPemelajaranMataPelajaran.objects.all()
@@ -7991,6 +8040,14 @@ def dorm_del(request, pk):
     })
 
 @login_required
+def set_print_dorm_date(request, pk):
+    return render(request, "partials/gradebook/print_date_modal.html", {
+        "form": RPCPrintDate(initial={"date": timezone.localdate()}),
+        "print_url": reverse("dorm-rubric-pdf", args=[pk]),
+        "student_id": request.GET.get("student"),
+    })
+
+@login_required
 def dorm_pdf(request, pk):
     behaviour = get_object_or_404(
         ReportcardDormitory.objects.select_related('academic_year', 'period', 'level'),
@@ -8024,6 +8081,10 @@ def dorm_pdf(request, pk):
 
     headmaster = HeadMaster.objects.first()
     homeroom_teacher = student_class.kelas.teacher if student_class else None
+
+    form = RPCPrintDate(request.GET)
+    set_date = form.cleaned_data["date"] if form.is_valid() else timezone.localdate()
+    signing_date = f"{set_date.day} {INDONESIAN_MONTHS[set_date.month]} {set_date.year}"
 
     buf = io.BytesIO()
     F4 = (21.0 * cm, 33.0 * cm)
@@ -8825,7 +8886,7 @@ def student_transcript_select(request):
 #         'selected_cpmp': selected_cpmp,
 #     })
 
-@method_decorator(perm_required('gradebook.change_reportcardnarrationtemplate'), name='dispatch')
+# @method_decorator(perm_required('gradebook.change_reportcardnarrationtemplate'), name='dispatch')
 class FinalRPCNarrationForm(LoginRequiredMixin, SessionWizardView):
     template_name = "partials/gradebook/rpc_final_narration.html"
 
@@ -9467,3 +9528,4 @@ def dorm_narr_del(request, pk):
         'narration': narration,
         'narrations': narrations,
     })
+

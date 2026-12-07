@@ -2757,6 +2757,7 @@ class AssignmentAvgForm(forms.Form):
         label="Mid?",
     )
 
+
     def __init__(self, *args, **kwargs):
         user = kwargs.pop('user', None)
         super().__init__(*args, **kwargs)
@@ -2797,6 +2798,12 @@ class AssignmentAvgForm(forms.Form):
             'hx-target': '#assignment-avg-period-select',
             'hx-swap': 'innerHTML',
         })
+
+class RPCPrintDate(forms.Form):
+    date = forms.DateField(
+        required=True,
+        widget=forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}),
+    )
 
 
 PDRPT_CHOICES = [

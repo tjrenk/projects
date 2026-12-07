@@ -58,9 +58,13 @@
     <button type="submit" form="personal-dev-edit-form" class="btn-sm btn-success btn rounded-md legitRipple">
         Save Grades
     </button>
-    <a href="{% url 'pdev-print' pk=instance.pk %}" class="btn-sm btn-secondary btn rounded-md legitRipple">
-        <i class="fa-solid fa-file-pdf"></i> Print PDF
-    </a>
+<!--    <a href="{% url 'pdev-print' pk=instance.pk %}" class="btn-sm btn-secondary btn rounded-md legitRipple">-->
+<!--        <i class="fa-solid fa-file-pdf"></i> Print PDF-->
+<!--    </a>-->
+    <button type="button" hx-get="{% url 'set-print-pdev-date' instance.pk %}"
+        hx-target="#modal-body" class="btn-sm btn-secondary btn rounded-md legitRipple">
+    <i class="fa-solid fa-file-pdf"></i> Print PDF
+</button>
     <button onclick="history.back(); return false;" class="btn-sm btn-error btn rounded-md legitRipple">Cancel</button>
 <!--    <a href="{% url 'pdev-table' %}" class="btn-sm btn-error btn rounded-md legitRipple">-->
 <!--        Cancel-->

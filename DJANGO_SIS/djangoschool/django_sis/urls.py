@@ -69,8 +69,8 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("", views.home, name="home"),
     path("logout/", views.logout_view, name="logout"),
-    path('api-auth/', include('rest_framework.urls')),
-    path('api/', include(router.urls)),
+    # path('api-auth/', include('rest_framework.urls')),
+    # path('api/', include(router.urls)),
     # Password reset links (ref: https://github.com/django/django/blob/master/django/contrib/auth/views.py)
     path('password_change/done/',
          auth_views.PasswordChangeDoneView.as_view(template_name='password_reset/password_change_done.html'),

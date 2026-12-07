@@ -1,0 +1,6 @@
+<h1 class="text-xl font-medium"><strong>Set Report Distribution Date</strong></h1>
+<form method="get" action="{% url 'midterm-report-pdf' pk %}" target="_blank" onsubmit="modal.close()">
+  {{ form.as_p }}
+  <button class="btn btn-sm btn-primary">Print</button>
+  <button formmethod="dialog" formnovalidate class="btn btn-sm btn-ghost">Close</button>
+</form>

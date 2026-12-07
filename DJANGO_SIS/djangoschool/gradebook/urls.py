@@ -71,6 +71,7 @@ urlpatterns = [
     path('rubric-edit/<int:pk>', views.rb_edit, name='rubric-edit'),
     path('rubric-delete/<int:pk>', views.rb_del, name='rubric-delete'),
     path('rubric-pdf/<int:pk>', views.rb_pdf, name='rubric-pdf'),
+    path('set-print-rubric-date/<int:pk>', views.set_print_rubric_date, name='set-print-rubric-date'),
 
     # DORMITORY RUBRIC ENTRY
     path('dorm-rubric-entry/', views.DormRubricEntryWizard.as_view(), name="dorm-rubric-entry"),
@@ -81,6 +82,7 @@ urlpatterns = [
     path('dorm-rubric-edit/<int:pk>', views.dorm_edit, name='dorm-rubric-edit'),
     path('dorm-rubric-delete/<int:pk>', views.dorm_del, name='dorm-rubric-delete'),
     path('dorm-rubric-pdf/<int:pk>', views.dorm_pdf, name='dorm-rubric-pdf'),
+    path("dorm/<int:pk>/set-print-date/", views.set_print_dorm_date, name="set-print-dorm-date"),
 
     # BEHAVIOUR DESCRIPTION TEMPLATE
     path("behaviour-narration", views.BehaviourNarrationWizard.as_view(), name="behaviour-narr"),
@@ -145,12 +147,15 @@ urlpatterns = [
     path('pdev-edit/<int:pk>', views.pdev_edit, name='pdev-edit'),
     path('pdev-print/<int:pk>', views.print_pdev_pdf, name='pdev-print'),
     path('pdev-del/<int:pk>', views.pdev_del, name='pdev-del'),
+    path("pdev/<int:pk>/set-print-date/", views.set_print_pdev_date, name="set-print-pdev-date"),
     
 
     # LEAVE THIS COMMENTED, JUST IN CASE
     # path('reportcard_summary/', views.report_card_summary, name='reportcard_summary'),
     # path("finished-screen", views.finished, name="finished-screen")
     # path("grade-entry", views.grade_entry, name="grade-entry"),
+
+    # FINAL AND MID REPORTCARD CALCULATION
     path('get-period-grades/', views.get_period_grades, name='get_period_grades'),
     path('get-level-grades/', views.get_level_grades, name='get_level_grades'),
     path('assignm_avg/', views.assignm_avg, name='assignm_avg'),
@@ -165,6 +170,7 @@ urlpatterns = [
     # REPORT CARD
     path('midterm-report-pdf/<int:pk>', views.print_midterm_report, name='midterm-report-pdf'),
     path('midterm-report-select/', views.midterm_report_select, name='midterm-report-select'),
+    path('set-print-rpc-date/<int:pk>', views.set_print_rpc_date, name='set-print-rpc-date'),
 
     # STUDENT TRANSCRIPTS
     path('student-transcript-pdf/<int:pk>', views.print_student_transcript, name='student-transcript-pdf'),
