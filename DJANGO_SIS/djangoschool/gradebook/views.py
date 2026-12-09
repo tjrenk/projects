@@ -92,8 +92,9 @@ def log_activity(user, obj, action, message=""):
     )
 
 # VIEW / PAGE ROLE GATEKEEP BY PERMS
-def perm_required(*perms, denied_url=None):
-    """Allow users who have ALL the given permissions (granted to their Group in the admin)."""
+def role_required(*groups, denied_url='home'):
+    """Allow users in ANY of the given Groups (superusers and staff/admins always pass).
+    Logged out -> login page. Wrong role -> back to their own home ('home' routes each role) with a message, no error page."""
     def decorator(view_func):
         @wraps(view_func)
         def _wrapped_view(request, *args, **kwargs):
@@ -102,11 +103,11 @@ def perm_required(*perms, denied_url=None):
             if not user.is_authenticated:
                 return redirect_to_login(request.get_full_path())
 
-            if user.has_perms(perms):          # superusers pass automatically
+            if user.is_superuser or user.is_staff or user.groups.filter(name__in=groups).exists():
                 return view_func(request, *args, **kwargs)
 
             messages.error(request, "You don't have access to that page.")
-            return redirect(denied_url or settings.LOGIN_REDIRECT_URL)
+            return redirect(denied_url)
         return _wrapped_view
     return decorator
 
@@ -351,9 +352,9 @@ def build_pdf_header_table(overrides=None):
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
         ('ALIGN', (0, 0), (0, 0), 'CENTER'),
         ('LEFTPADDING', (1, 0), (1, 0), 24),
-        ('TOPPADDING', (0, 0), (-1, -1), 5.01),
+        ('TOPPADDING', (0, 0), (-1, -1), 0.01 + 1 * cm),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
-        ('TOPPADDING', (0, 0), (0, 0), 3),
+        ('TOPPADDING', (0, 0), (0, 0), -2 + 1 * cm),
         ('BOTTOMPADDING', (0, 0), (0, 0), 18),
     ]))
     return header_table
@@ -752,7 +753,7 @@ def attendance_list_admin(request):
 
     return render(request, 'admin/attendance_list_homepage.html', context)
 
-
+@method_decorator(role_required('Teachers', 'Leaders'), name='dispatch')
 class GradeEntryForm(LoginRequiredMixin, SessionWizardView):
     # set the template
     template_name = "partials/gradebook/grade_entry.html"
@@ -873,6 +874,22 @@ class GradeEntryForm(LoginRequiredMixin, SessionWizardView):
         data0 = form_list[0].cleaned_data
         data1 = form_list[1].cleaned_data
         formset = form_list[2]
+        #
+        # # pengecekan tanggal agar tanggal ulangan yang diupload berada di dalam term
+        # semester, today = data0['period'], timezone.localdate()
+        # term = LearningPeriod.objects.filter(
+        #     academic_year=data0['academic_year'], period_name__istartswith='term',
+        #     date_start__lte=today, date_end__gte=today,
+        # ).first()
+        # if not term:
+        #     messages.error(self.request,
+        #                    f"No term of {data0['academic_year']} is running today, so grades can't be entered right now.")
+        #     return redirect('grade-entry')
+        # if not (
+        #         semester.date_start <= term.date_end and semester.date_end >= term.date_start):  # overlap, not exact dates
+        #     messages.error(self.request,
+        #                    f"It's {term.period_name} now, so grades can't be entered for {semester.period_name}.")
+        #     return redirect('grade-entry')
 
         if data0.get('is_activity'):
             root, _ = CapaianPemelajaranLulusan.objects.get_or_create(text="-")
