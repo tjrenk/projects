@@ -1,0 +1,350 @@
+{% load django_htmx %}
+{% load gradebook_tags %}
+{% is_homeroom_teacher as is_homeroom %}
+{% is_dorm_mentor as dorm_mentor %}
+{% is_counselor as counselor %}
+{% is_teacher as teacher %}
+<!DOCTYPE html>
+<html data-use-i18n="1" data-theme="" class="custom-scrollbars" lang="en-us" dir="ltr">
+
+<head>
+    <script>
+        /* set selected theme before everything to avoid color flash on refresh */
+        function getSystemColorScheme() {
+            try {
+                if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    return 'dark';
+                } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+                    return 'light';
+                } else {
+                    return 'light';
+                }
+            } catch (e) {
+                return 'light'
+            }
+        }
+
+        document.documentElement.setAttribute(
+            'data-theme', localStorage.getItem('theme') || getSystemColorScheme()
+        )
+    </script>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Ekumene SIS | Gradebook{% endblock %}</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.13/dist/full.min.css" rel="stylesheet" type="text/css" />
+    <script src="/static_files/admin/js/tailwind-3.4.5.js"></script>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+
+    <link href="/static_files/admin/css/customized_tailwind.css?v=2" rel="stylesheet">
+    <link href="/static_files/admin/css/calendar.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static_files/admin/fonts/fontawesome-free-6.6.0-web/css/all.min.css" />
+    <link href="https://cdn.jsdelivr.net/npm/tom-select@2.4.3/dist/css/tom-select.css" rel="stylesheet">
+
+    <style>
+        @font-face {
+            font-family: 'rtl-font';
+            src: url("/static_files/admin/fonts/Vazir.woff2") format('woff');
+            font-weight: normal;
+            font-style: normal;
+        }
+
+        @font-face {
+            font-family: 'body-font';
+            src: local('Ubuntu'), local('Ubuntu-Regular'), url("/static_files/admin/fonts/Ubuntu/Ubuntu-Regular.ttf") format('truetype');
+            font-weight: normal;
+            font-style: normal;
+        }
+
+        @font-face {
+            font-family: 'body-font';
+            src: local('Ubuntu-Medium'), url("/static_files/admin/fonts/Ubuntu/Ubuntu-Medium.ttf") format('truetype');
+            font-weight: bold;
+            font-style: normal;
+        }
+    </style>
+    {% htmx_script %}
+</head>
+
+<body hx-headers='{"x-csrftoken": "{{ csrf_token }}"}' class="bg-base-200 font-cantarell">
+    {% csrf_token %}
+
+    <div id="content" class="content-wrapper w-full flex flex-col min-h-screen main-wrapper transition-all duration-200 ease-in-out">
+        
+        <div class="navbar bg-base-100 sticky top-0 z-50 border-b border-base-300">
+            <div class="navbar-start">
+                {% if user.is_authenticated %}
+                <div id="menu-toggle" tabindex="0" role="button" class="btn btn-ghost btn-circle">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7" />
+                    </svg>
+                </div>
+                {% else %}
+                &nbsp;
+                {% endif %}
+                <a href="{% url 'home' %}">
+                    <img loading="lazy" class="max-h-20 p-2 m-auto max-w-32" src="/static_files/images/logo_ecs1.png" alt="Logo" />
+                </a>
+            </div>
+
+            <div class="navbar-center max-sm:hidden">
+                <a class="btn btn-ghost text-xl" href="{% url 'gb-index' %}">Gradebook</a>
+            </div>
+
+            <div class="navbar-end">
+                        {% if user.is_authenticated %}
+            <p style="font-size: 15px;"><strong>Hello, {{ user.first_name }} {{ user.last_name }} ({{ user.username }})</strong></p>
+        {% else %}
+            &nbsp;
+        {% endif %}
+                <div class="dropdown dropdown-bottom dropdown-end">
+                    <div tabindex="0" role="button" class="btn btn-ghost btn-sm m-1">
+                        Theme
+                        <svg width="12px" height="12px" class="inline-block h-2 w-2 fill-current opacity-60" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 2048">
+                            <path d="M1799 349l242 241-1017 1017L7 590l242-241 775 775 775-775z"></path>
+                        </svg>
+                    </div>
+                    <ul tabindex="0" class="dropdown-content bg-base-300 rounded-md z-20 w-48 p-2 shadow-2xl">
+                        <li><input type="radio" name="theme-dropdown" class="theme-controller btn btn-sm btn-block btn-ghost justify-start" aria-label="Light" value="light" data-set-theme="light" /></li>
+                        <li><input type="radio" name="theme-dropdown" class="theme-controller btn btn-sm btn-block btn-ghost justify-start" aria-label="Dark" value="dark" data-set-theme="dark" /></li>
+                        <li><input type="radio" name="theme-dropdown" class="theme-controller btn btn-sm btn-block btn-ghost justify-start" aria-label="Dracula" value="dracula" data-set-theme="dracula" /></li>
+                        <li><input type="radio" name="theme-dropdown" class="theme-controller btn btn-sm btn-block btn-ghost justify-start" aria-label="Dim" value="dim" data-set-theme="dim" /></li>
+                        <li><input type="radio" name="theme-dropdown" class="theme-controller btn btn-sm btn-block btn-ghost justify-start" aria-label="Lemonade" value="lemonade" data-set-theme="lemonade" /></li>
+                        <li><input type="radio" name="theme-dropdown" class="theme-controller btn btn-sm btn-block btn-ghost justify-start" aria-label="Autumn" value="autumn" data-set-theme="autumn" /></li>
+                    </ul>
+                </div>
+
+                {% if user.is_authenticated %}
+                <div class="dropdown dropdown-bottom dropdown-end">
+                    <div tabindex="0" role="button" class="btn btn-ghost btn-circle m-1">
+                        <i class="fa-regular fa-user text-lg"></i>
+                    </div>
+                    <ul tabindex="0" class="dropdown-content rounded-md bg-base-300 z-20 w-48 p-2 shadow-2xl">
+                        <li><a class="btn btn-sm btn-block btn-ghost justify-start" href="/password_change/">Change Password</a></li>
+                        <li><a class="btn btn-sm btn-block btn-ghost justify-start" onclick="$('#logout-form').submit()" href="#">Log Out</a></li>
+                    </ul>
+                </div>
+                {% else %}
+                <a class="btn btn-ghost btn-sm m-1" href="{% url 'login' %}">Login</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="flex flex-1">
+            {% if user.is_authenticated %}
+            <div id="sidebar" class="flex max-md:hidden flex-col sidebar bg-base-100 border-base-200 border-e w-56">
+                <ul class="menu rounded-box mb-auto w-56">
+                    <li class="mb-2">
+                        <a href="{% url 'gb-index' %}">
+                            <i class="fa fa-th"></i> Dashboard
+                        </a>
+                    </li>
+
+                    <div class="divider text-base-content/40 menu-title divider-start">Gradebook</div>
+
+                    <li class="mb-2">
+                            <details {% if request.resolver_match.url_name|in_list:"grade-entry,student-attendance,report-card,rubric-entry,rp-comment,extra-report,personal-dev,cpmp-create,dorm-rubric-entry,rp-narration-create" %}open{% endif %}>
+                            <summary><i class="fa-solid fa-keyboard"></i>Data Entry</summary>
+                            <ul>
+                                {% if teacher or user.is_staff %}
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'grade-entry' %}active{% endif %}" href="{% url 'grade-entry' %}">Student Grade</a></li>
+                                {% endif %}
+                                {% if is_homeroom %}
+                                    <li><a class="nav-link {% if request.resolver_match.url_name == 'student-attendance' %}active{% endif %}" href="{% url 'student-attendance' %}">Student Attendance</a></li>
+                                    <li><a class="nav-link {% if request.resolver_match.url_name == 'report-card' %}active{% endif %}" href="{% url 'report-card' %}">Hr Teacher's Comments</a></li>
+                                {% elif user.is_staff %}
+                                    <li><a class="nav-link {% if request.resolver_match.url_name == 'student-attendance' %}active{% endif %}" href="{% url 'student-attendance' %}">Student Attendance</a></li>
+                                    <li><a class="nav-link {% if request.resolver_match.url_name == 'report-card' %}active{% endif %}" href="{% url 'report-card' %}">Hr Teacher's Comments</a></li>
+                                {% endif %}
+                                {% if is_homeroom %}
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'rubric-entry' %}active{% endif %}" href="{% url 'rubric-entry' %}">Student Behaviour</a></li>
+                                {% elif user.is_staff %}
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'rubric-entry' %}active{% endif %}" href="{% url 'rubric-entry' %}">Student Behaviour</a></li>
+                                {% endif %}
+                                {% if dorm_mentor or user.is_staff %}
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'dorm-rubric-entry' %}active{% endif %}" href="{% url 'dorm-rubric-entry' %}">Student Behaviour in Dormitory</a></li>
+                                {% else %}
+
+                                {% endif %}
+                                {% if teacher or user.is_staff %}
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'rp-comment' %}active{% endif %}" href="{% url 'rp-comment' %}">Academic Comments</a></li>
+                                {% endif %}
+<!--                                <li><a class="nav-link {% if request.resolver_match.url_name == 'extra-report' %}active{% endif %}" href="{% url 'extra-report' %}">Extracurricular Grade</a></li>-->
+                                {% if counselor or user.is_staff %}
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'personal-dev' %}active{% endif %}" href="{% url 'personal-dev' %}">Personal Development Grade</a></li>
+                                {% else %}
+
+                                {% endif %}
+                                {% if teacher or user.is_staff %}
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'cpmp-create' %}active{% endif %}" href="{% url 'cpmp-create' %}">Lesson Outcomes</a></li>
+                                {% endif %}
+<!--                                <li><a href="{% url 'grades-wizard' %}">Grades Wizard</a></li>-->
+                                {% if teacher or user.is_staff %}
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'rp-narration-create' %}active{% endif %}" href="{% url 'rp-narration-create' %}">Subject Narrative Template Entry</a></li>
+                                {% endif %}
+
+                            </ul>
+                        </details>
+                    </li>
+                    {% if user.is_staff %}
+                <li class="mb-2">
+                        <details {% if request.resolver_match.url_name|in_list:"assignment-avg-wizard,midterm-report-select" %}open{% endif %}>
+                            <summary><i class="fa-solid fa-calculator"></i>Processes</summary>
+                            <ul>
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'assignment-avg-wizard' %}active{% endif %}" href="{% url 'assignment-avg-wizard' %}">Calc Final Grade</a></li>
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'midterm-report-select' %}active{% endif %}" href="{% url 'midterm-report-select' %}">Print Report Card</a></li>
+                            </ul>
+                        </details>
+                    </li>
+                    {% endif %}
+                    <li class="mb-2">
+                            <details {% if request.resolver_match.url_name|in_list:"grade-entry-table,ge-edit,ge-delete,report-card-table,tc-view,tc-del,teacher-notes-table,teacher-notes-edit,teacher-notes-del,rcard-ledger,pdev-table,pdev-edit,pdev-del,rubric-table,rubric-edit,rubric-delete,report-extra-table,report-extra-edit,report-extra-del,assignment-ledger,dorm-rubric-table,dorm-rubric-edit,dorm-rubric-delete,class-attendance-ledger,hr-monitor-table,student-transcript-select,rp-narration-table,rp-narration-edit" %}open{% endif %}>
+                            <summary><i class="fa-solid fa-clipboard"></i>Reporting</summary>
+                            <ul>
+                                {% if teacher or user.is_staff %}
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'grade-entry-table' or request.resolver_match.url_name == 'ge-edit' or request.resolver_match.url_name == 'ge-delete' %}active{% endif %}" href="{% url 'grade-entry-table' %}">Student Grade</a></li>
+                                {% endif %}
+                                {% if is_homeroom %}
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'report-card-table' or request.resolver_match.url_name == 'tc-view' or request.resolver_match.url_name == 'tc-del' %}active{% endif %}" href="{% url 'report-card-table' %}">Hr Teacher's Comments</a></li>
+                                {% elif user.is_staff %}
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'report-card-table' or request.resolver_match.url_name == 'tc-view' or request.resolver_match.url_name == 'tc-del' %}active{% endif %}" href="{% url 'report-card-table' %}">Hr Teacher's Comments</a></li>
+                                {% endif %}
+                                {% if teacher or user.is_staff %}
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'teacher-notes-table' or request.resolver_match.url_name == 'teacher-notes-edit' or request.resolver_match.url_name == 'teacher-notes-del' %}active{% endif %}" href="{% url 'teacher-notes-table' %}">Academic Comments</a></li>
+                                {% endif %}
+                                <!--                                <li><a class="nav-link {% if request.resolver_match.url_name == 'report-extra-table' or request.resolver_match.url_name == 'report-extra-edit' or request.resolver_match.url_name == 'report-extra-del' %}active{% endif %}" href="{% url 'report-extra-table' %}">Extracurricular Grades</a></li>-->
+                                {% if is_homeroom or user.is_staff %}
+                                    <li><a class="nav-link {% if request.resolver_match.url_name == 'rcard-ledger' %}active{% endif %}" href="{% url 'rcard-ledger' %}">Report Card Ledger</a></li>
+                                {% endif %}
+                                {% if teacher or user.is_staff %}
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'assignment-ledger' %}active{% endif %}" href="{% url 'assignment-ledger' %}">Assignments Ledger</a></li>
+                                {% endif %}
+                                {#                              <li><a class="nav-link {% if request.resolver_match.url_name == 'grades-wizard' %}active{% endif %}" href="{% url 'grades-wizard' %}">Grades List</a></li>#}
+                                {% if counselor or user.is_staff %}
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'pdev-table' or request.resolver_match.url_name == 'pdev-edit' or request.resolver_match.url_name == 'pdev-del' %}active{% endif %}" href="{% url 'pdev-table' %}">Personal Development Table</a></li>
+                                {% else %}
+
+                                {% endif %}
+                                {% if is_homeroom or user.is_staff %}
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'class-attendance-ledger' %}active{% endif %}" href="{% url 'class-attendance-ledger' %}">Attendance Ledger</a></li>
+                                {% endif %}
+                                {% if is_homeroom or user.is_staff %}
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'hr-monitor-table' %}active{% endif %}" href="{% url 'hr-monitor-table' %}">Hr Teacher Grade Monitor</a></li>
+                                {% endif %}
+<!--                                {% if user.is_staff %}-->
+<!--                                <li><a href="{% url 'assignment-avg-wizard' %}">Hitung Nilai Akhir</a></li>-->
+<!--                                {% endif %}-->
+                                {% if is_homeroom or user.is_staff %}
+                            <li><a class="nav-link {% if request.resolver_match.url_name == 'rubric-table' or request.resolver_match.url_name == 'rubric-edit' or request.resolver_match.url_name == 'rubric-delete' %}active{% endif %}" href="{% url 'rubric-table' %}">Student Behavior Grades Table</a></li>
+                                {% elif user.is_staff %}
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'rubric-table' or request.resolver_match.url_name == 'rubric-edit' or request.resolver_match.url_name == 'rubric-delete' %}active{% endif %}" href="{% url 'rubric-table' %}">Student Behavior Grades Table</a></li>
+                                {% endif %}
+                                {% if dorm_mentor or user.is_staff %}
+                            <li><a class="nav-link {% if request.resolver_match.url_name == 'dorm-rubric-table' or request.resolver_match.url_name == 'dorm-rubric-edit' or request.resolver_match.url_name == 'dorm-rubric-delete' %}active{% endif %}" href="{% url 'dorm-rubric-table' %}">Student Dorm Behavior Grades Table</a></li>
+                                {% else %}
+
+                                {% endif %}
+                                                                {% if user.is_superuser %}
+                                    <li><a class="nav-link {% if request.resolver_match.url_name == 'student-transcript-select' %}active{% endif %}" href="{% url 'student-transcript-select' %}">Print Student Transcript</a></li>
+                                {% endif %}
+                                {% if teacher or user.is_staff %}
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'rp-narration-table' or request.resolver_match.url_name == 'rp-narration-edit' or request.resolver_match.url_name == 'rp-narration-del' %}active{% endif %}" href="{% url 'rp-narration-table' %}">Subject Narrative Template Table</a></li>
+                                {% endif %}
+                            </ul>
+                        </details>
+                    </li>
+                                    {% if user.is_staff %}
+
+                {% endif %}
+                    {% if user.is_superuser %}
+<!--                    <li class="mb-2">-->
+<!--                        <a href="{% url 'midterm-report-select' %}">-->
+<!--                            <i class="fa fa-th"></i>(BETA) Print Report Card-->
+<!--                        </a>-->
+<!--                    </li>-->
+                    {% endif %}
+                    {% if is_superuser %}
+                            <li><a class="nav-link {% if request.resolver_match.url_name == 'assignment_monitor' %}active{% endif %}" href="{% url 'assignment_monitor' %}">Hr Teacher Grade Monitor</a></li>
+                                {% elif user.is_staff %}
+<!--                                <li><a class="nav-link {% if request.resolver_match.url_name == 'assignment_monitor' %}active{% endif %}" href="{% url 'assignment_monitor' %}">Hr Teacher Grade Monitor</a></li>-->
+                                {% endif %}
+                                        {% if user.is_superuser %}
+
+                    {% endif %}
+                </ul>
+            </div>
+            {% endif %}
+
+            <div class="flex-1 flex flex-col min-w-0">
+                <div class="p-5 pb-0">
+                    {% if messages %}
+        <div class="mb-4">
+            {% for message in messages %}
+                <div role="alert" class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'success' %}alert-success{% else %}alert-info{% endif %} shadow-lg mb-2">
+                    {% if message.tags == 'success' %}
+                        <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    {% elif message.tags == 'error' %}
+                        <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    {% endif %}
+                    <span>{{ message }}</span>
+                    <div>
+                        <button class="btn btn-sm btn-ghost" onclick="this.parentElement.parentElement.remove()">✕</button>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+{% get_breadcrumb as crumb %}
+<div class="breadcrumbs text-sm px-1">
+<ul>
+    <li><a href="{% url 'gb-index' %}">Gradebook</a></li>
+    {% for label, url_name in crumb %}
+        {% if url_name %}
+            <li><a href="{% url url_name %}">{{ label }}</a></li>
+        {% else %}
+            <li>{{ label }}</li>
+        {% endif %}
+    {% endfor %}
+</ul>
+</div>
+                        {% block content %}{% endblock %}
+                    </div>
+                </div>
+                
+                {% block dynamic_content %}{% endblock %}
+            </div>
+        </div>
+    </div>
+
+    <form id="logout-form" class="hidden" method="post" action="/logout/">
+        {% csrf_token %}
+        <button type="submit"></button>
+    </form>
+
+    <script src="/static_files/admin/js/vendor/jquery/jquery.min.js"></script>
+    <script src="/static_files/admin/js/jquery.init.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tom-select@2.4.3/dist/js/tom-select.complete.min.js"></script>
+    <script src="/static_files/admin/js/theme-change.js"></script>
+    <script defer src="/static_files/admin/js/SelectBox.js"></script>
+    <script src="/static_files/admin/js/admin/dashboard.js"></script>
+
+    <dialog id="modal" class="modal-box">
+  <div id="modal-body"></div>
+  <form method="dialog"></form>
+</dialog>
+
+<script>
+  const modal = document.getElementById("modal");
+  document.body.addEventListener("htmx:afterSwap", e => {
+    if (e.detail.target.id === "modal-body" && !modal.open) modal.showModal();
+  });
+  document.body.addEventListener("closeModal", () => modal.close());
+</script>
+
+    {% block extrajs %}{% endblock %}
+</body>
+
+</html>
+
+

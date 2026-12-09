@@ -107,6 +107,8 @@
                         <li><a class="{% if request.resolver_match.url_name == 'personal-dev' %}active{% endif %}" href="{% url 'personal-dev' %}">Personal Development Grade</a></li>
                         <li><a class="{% if request.resolver_match.url_name == 'cpmp-create' %}active{% endif %}" href="{% url 'cpmp-create' %}">Lesson Outcomes</a></li>
                         <li><a class="{% if request.resolver_match.url_name == 'rp-narration-create' %}active{% endif %}" href="{% url 'rp-narration-create' %}">Subject Narrative Template Entry</a></li>
+                        <li><a class="{% if request.resolver_match.url_name == 'rb-narration-create' %}active{% endif %}" href="{% url 'rb-narration-create' %}">Behaviour Narrative Template Entry</a></li>
+                        <li><a class="{% if request.resolver_match.url_name == 'dorm-narration-create' %}active{% endif %}" href="{% url 'dorm-narration-create' %}">Dorm Behaviour Narrative Template Entry</a></li>
                     </ul>
                     <ul class="menu w-full">
                         <li class="menu-title">Reporting</li>
@@ -128,6 +130,8 @@
                         {% if user.is_superuser %}
                             <li><a class="{% if request.resolver_match.url_name == 'student-transcript-select' %}active{% endif %}" href="{% url 'student-transcript-select' %}">Print Student Transcript</a></li>
                         {% endif %}
+                        <li><a class="{% if request.resolver_match.url_name == 'rb-narration-table' %}active{% endif %}" href="{% url 'rb-narration-table' %}">Behaviour Narrative Template Table</a></li>
+                        <li><a class="{% if request.resolver_match.url_name == 'dorm-narration-table' %}active{% endif %}" href="{% url 'dorm-narration-table' %}">Dorm Behaviour Narrative Template Table</a></li>
                         <li class="mb-4"><a class="{% if request.resolver_match.url_name == 'rp-narration-table' %}active{% endif %}" href="{% url 'rp-narration-table' %}">Subject Narrative Template Table</a></li>
                         <li class="menu-title">Processes</li>
                         <li><a class="{% if request.resolver_match.url_name == 'assignment-avg-wizard' %}active{% endif %}" href="{% url 'assignment-avg-wizard' %}">Final Grade Calc</a></li>

@@ -159,7 +159,8 @@ def set_rubric_desc(sender, instance, **kwargs):
         template_text = ReportcardRubricTemplate.objects.filter(
             lookup_grade=grade,
             rubric=instance.rubric,
-            type='B'
+            type='B',
+            academic_year__reportcardbehaviour=instance.behaviour_id,     # the report card's year, joined in SQL (no extra query)
         ).values_list('text', flat=True).first()
         if not template_text:
             return None
@@ -189,7 +190,8 @@ def set_dorm_desc(sender, instance, **kwargs):
         template_text = ReportcardRubricTemplate.objects.filter(
             lookup_grade=grade,
             rubric=instance.rubric,
-            type='D'
+            type='D',
+            academic_year__reportcarddormitory=instance.behaviour_id,     # the report card's year, joined in SQL (no extra query)
         ).values_list('text', flat=True).first()
         if not template_text:
             return None

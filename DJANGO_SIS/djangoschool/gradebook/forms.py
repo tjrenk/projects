@@ -3852,13 +3852,13 @@ class RPCNarrationCreateFormFormset(forms.Form):
 
 class GetBehaviourRubricNarration(forms.Form):
     academic_year = forms.ModelChoiceField(queryset=AcademicYear.objects.all())
-    rubric = forms.ModelChoiceField(queryset=Rubric.objects.order_by('type', 'index'))
-    # optional: only used to re-apply the texts to grades that already exist
+    # optional: period / level only narrow which blank narrations get filled (template-made ones always follow the texts)
     period = forms.ModelChoiceField(
         queryset=LearningPeriod.objects.filter(period_name__icontains='semester').select_related('academic_year'),
-        required=False, empty_label="- don't apply to existing grades -",
-        label="Apply to existing grades of this period",
+        required=False, empty_label="- all periods -",
     )
+    level = forms.ModelChoiceField(queryset=GradeLevel.objects.all(), required=False, empty_label="- all levels -")
+    rubric = forms.ModelChoiceField(queryset=Rubric.objects.order_by('type', 'index'))
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -3885,12 +3885,6 @@ class RubricBehaviourNarrationCreateFormFormset(forms.Form):
                 label=f"Grade {label}",
                 widget=forms.Textarea(attrs={'rows': 4, 'class': 'textarea textarea-bordered w-full'}),
             )
-        self.fields['overwrite'] = forms.BooleanField(
-            required=False,
-            initial=True,
-            widget=forms.HiddenInput(),
-            label=" ",
-        )
 
 class GetDormRubricNarration(GetBehaviourRubricNarration):
     pass

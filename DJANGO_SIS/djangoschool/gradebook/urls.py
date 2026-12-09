@@ -57,6 +57,18 @@ urlpatterns = [
     path('rp-narration-edit/<int:pk>', views.rpc_narr_edit, name='rp-narration-edit'),
     path('rp-narration-del/<int:pk>', views.rpc_narr_del, name='rp-narration-del'),
 
+    # BEHAVIOUR NARRATION TEMPLATE
+    path("rb-narration-create", views.BehaviourNarrationWizard.as_view(), name="rb-narration-create"),
+    path('rb-narration-table', views.behaviour_narr_table, name='rb-narration-table'),
+    path('rb-narration-edit/<int:pk>', views.behaviour_narr_edit, name='rb-narration-edit'),
+    path('rb-narration-del/<int:pk>', views.behaviour_narr_del, name='rb-narration-del'),
+
+    # DORM NARRATION TEMPLATE
+    path("dorm-narration-create", views.DormNarrationWizard.as_view(), name="dorm-narration-create"),
+    path('dorm-narration-table', views.dorm_narr_table, name='dorm-narration-table'),
+    path('dorm-narration-edit/<int:pk>', views.dorm_narr_edit, name='dorm-narration-edit'),
+    path('dorm-narration-del/<int:pk>', views.dorm_narr_del, name='dorm-narration-del'),
+
 
 
     path('toggle-na-reason/', views.toggle_na_reason, name='toggle_na_reason'),

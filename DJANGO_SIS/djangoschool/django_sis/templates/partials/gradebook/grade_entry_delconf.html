@@ -124,6 +124,18 @@
         <li class="font-xl mb-4"><h1 class="text-lg font-bold"><strong>Level:</h1>
             <ul class="list-disc list-inside ml-4"><h1 class="text-lg">{{ narration.level }}</ul></strong></li>
     </ul>
+                                {% elif request.resolver_match.url_name == 'behaviour-narr-del' or request.resolver_match.url_name == 'dorm-narr-del' %}
+<div class="card-header">
+    <h2 class="text-xl mb-0"><strong>Are you sure you want to delete this {% if request.resolver_match.url_name == 'dorm-narr-del' %}dormitory {% endif %}behaviour narrative data?</strong></h2>
+</div>
+<div class="card-body">
+    <p></p>
+    <ul>
+        <li class="font-xl mb-4"><h1 class="text-lg font-bold"><strong>Academic Year:</h1>
+            <ul class="list-disc list-inside ml-4"><h1 class="text-lg">{{ narration.academic_year }}</ul></strong></li>
+        <li class="font-xl mb-4"><h1 class="text-lg font-bold"><strong>Rubric:</h1>
+            <ul class="list-disc list-inside ml-4"><h1 class="text-lg">{{ narration.rubric.get_type_display }} - {{ narration.rubric.description|default:"" }}</ul></strong></li>
+    </ul>
                         {% endif %}
 
                         <form method="post" class="mt-4">

@@ -4,12 +4,12 @@
 
 <div class="flex-1 card card-compact bg-base-100 shadow-md p-4 mb-4">
 
-    <div class="collapse-title text-xl font-medium">Subject Narrative Template Entry</div>
+    <div class="collapse-title text-xl font-medium">Behaviour Narrative Template Entry</div>
 
     <div class="w-full flex justify-center mb-8 mt-2">
         <ul class="steps w-full max-w-2xl">
             <li class="step {% if wizard.steps.step1 >= 1 %}step-primary{% endif %}">
-                <h1 class="{% if wizard.steps.step1 >= 1 %}bold{% endif %}">Select Course & Subject</h1>
+                <h1 class="{% if wizard.steps.step1 >= 1 %}bold{% endif %}">Select Academic Year & Rubric</h1>
             </li>
             <li class="step {% if wizard.steps.step1 >= 2 %}step-primary{% endif %}">
                 <h1 class="{% if wizard.steps.step1 >= 2 %}bold{% endif %}">Input Comments</h1>
@@ -20,34 +20,29 @@
     <div class="card-body bg-base-100 border-base-200">
         <fieldset class="module aligned mb-4 overflow-visible">
 
-            <form id="rp-comments-form" action="" method="post">
+            <form id="behaviour-narr-form" action="" method="post">
                 {% csrf_token %}
                 {{ wizard.management_form }}
 
                 {% if wizard.steps.current == '1' %}
                     {{ wizard.form.management_form }}
 
-                                <div class="grid grid-cols-4 gap-4 mb-6 p-4 bg-base-200 rounded-lg">
+                <div class="grid grid-cols-3 gap-4 mb-6 p-4 bg-base-200 rounded-lg">
                     <div>
                         <p class="text-gray-600 text-sm"><strong>Academic Year:</strong></p>
                         <p class="text-lg font-semibold">{{ selected_academic_year }}</p>
                     </div>
                     <div>
-                        <p class="text-gray-600 text-sm"><strong>Period:</strong></p>
-                        <p class="text-lg font-semibold">{{ selected_period }}</p>
+                        <p class="text-gray-600 text-sm"><strong>Rubric:</strong></p>
+                        <p class="text-lg font-semibold">{{ selected_rubric.get_type_display }} - {{ selected_rubric.description|default:"" }}</p>
                     </div>
                     <div>
-                        <p class="text-gray-600 text-sm"><strong>Level:</strong></p>
-                        <p class="text-lg font-semibold">{{ selected_level }}</p>
-                    </div>
-                    <div>
-                        <p class="text-gray-600 text-sm"><strong>Subject:</strong></p>
-                        <p class="text-lg font-semibold">{{ selected_subject }}</p>
+                        <p class="text-gray-600 text-sm"><strong>Apply to Period:</strong></p>
+                        <p class="text-lg font-semibold">{{ selected_period|default:"-" }}</p>
                     </div>
                 </div>
 
                 <div class="grid gap-4 mb-6 p-4 bg-info rounded-lg">
-
                     <p class="text-600 text-xl">Untuk menyebut nama murid tolong ketikkan saja [Nama Siswa] di dalam narasinya agar sistem dapat menukar teks tersebut dengan nama murid di rapot secara otomatis</p>
                 </div>
 
@@ -74,52 +69,21 @@
 
                         <div class="form-row flex flex-wrap justify-start gap-4 mb-3">
                             <div class="mb-1 basis-full md:flex-1">
+                                {{ wizard.form.rubric.label }}
+                                {{ wizard.form.rubric }}
+                                <div class="error">{{ wizard.form.rubric.errors }}</div>
+                            </div>
+                        </div>
+
+                        <div class="form-row flex flex-wrap justify-start gap-4 mb-3">
+                            <div class="mb-1 basis-full md:flex-1">
                                 {{ wizard.form.period.label }}
                                 {{ wizard.form.period }}
                                 <div class="error">{{ wizard.form.period.errors }}</div>
                             </div>
                         </div>
 
-
-                        <div class="form-row flex flex-wrap justify-start gap-4 mb-3">
-                            <div class="mb-1 basis-full md:flex-1">
-                                {{ wizard.form.teacher.label }}
-                                {{ wizard.form.teacher }}
-                                <div class="error">{{ wizard.form.teacher.errors }}</div>
-                            </div>
-                        </div>
-
-
-                        <div class="form-row flex flex-wrap justify-start gap-4 mb-3">
-                            <div class="mb-1 basis-full md:flex-1">
-                                {{ wizard.form.level.label }}
-                                {{ wizard.form.level }}
-                                <div class="error">{{ wizard.form.level.errors }}</div>
-                            </div>
-                        </div>
-
-                        <div class="form-row flex flex-wrap justify-start gap-4 mb-3">
-                            <div class="mb-1 basis-full md:flex-1">
-                                {{ wizard.form.subject.label }}
-                                {{ wizard.form.subject }}
-                                <div class="error">{{ wizard.form.subject.errors }}</div>
-                            </div>
-                        </div>
-
-
-                        <div class="form-row flex flex-wrap justify-start gap-4 mb-3">
-                            <div class="mb-1 basis-full md:flex-1">
-                                {{ wizard.form.course.label }}
-                                {{ wizard.form.course }}
-                                <div class="error">{{ wizard.form.course.errors }}</div>
-                            </div>
-                        </div>
-
-                        <div class="mt-2 flex items-center gap-4">
-                            {{ wizard.form.is_mid.label }}
-                            {{ wizard.form.is_mid }}
-                            <div class="error">{{ wizard.form.is_mid.errors }}</div>
-                        </div>
+                        <div class="error">{{ wizard.form.non_field_errors }}</div>
 
                         {% endif %}
                     </fieldset>
@@ -132,13 +96,13 @@
 
 <div class="w-full z-20 border-t border-base-300 sticky bottom-0 bg-base-100 p-3 flex gap-2">
     {% if wizard.steps.prev %}
-    <button name="wizard_goto_step" type="submit" form="rp-comments-form" value="{{ wizard.steps.prev }}" formnovalidate
+    <button name="wizard_goto_step" type="submit" form="behaviour-narr-form" value="{{ wizard.steps.prev }}" formnovalidate
             class="btn-sm btn-secondary btn rounded-md legitRipple">
         &laquo; Back
     </button>
     {% endif %}
 
-    <button type="submit" form="rp-comments-form" class="btn-sm {% if wizard.steps.current == '1' %}btn-success{% else %}btn-primary{% endif %} btn rounded-md legitRipple">
+    <button type="submit" form="behaviour-narr-form" class="btn-sm {% if wizard.steps.current == '1' %}btn-success{% else %}btn-primary{% endif %} btn rounded-md legitRipple">
         {% if wizard.steps.current == '1' %}Save{% else %}Next{% endif %}
     </button>
 </div>
