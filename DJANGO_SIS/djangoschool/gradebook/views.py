@@ -7744,16 +7744,8 @@ class DormRubricEntryWizard(LoginRequiredMixin, SessionWizardView):
         return super().post(*args, **kwargs)
 
     def done(self, form_list, **kwargs):
-        form_data_0 = form_list[0].cleaned_data
-
-        # 1. Safely get or create the Behaviour container
-        # (Just in case they clicked 'Submit' without grading anyone yet)
-        behaviour, created = ReportcardDormitory.objects.get_or_create(
-            academic_year=form_data_0['academic_year'],
-            period=form_data_0['period'],
-            level=form_data_0['level'],
-            is_mid=form_data_0['is_mid']
-        )
+        # 1. No container is created here: student_dormitory_grading creates it on the first save.
+        # (An empty container would show up as an empty row in dorm_narr_table.)
 
         # 2. DO NOT create score=0 entries here if the individual
         # grading view is already handling the database saves!
@@ -7887,16 +7879,25 @@ def student_dormitory_grading(request, pk):
     # Ambil teks narasi
     desc = ReportcardRubricTemplate.objects.values_list('text', flat=True)
 
-    # Ambil container Behaviour
-    behaviour, _ = ReportcardDormitory.objects.get_or_create(
+    # Ambil container Behaviour (filter, bukan get_or_create: buka halaman aja jangan bikin
+    # container kosong, nanti muncul sebagai baris kosong di dorm_narr_table)
+    behaviour = ReportcardDormitory.objects.filter(
         academic_year=academic_year,
         period=period,
         level=level,
         is_mid=is_mid
-    )
+    ).first()
 
     # LOGIC SIMPAN (POST) - Ini yang tadi kamu belum ada:
     if request.method == 'POST':
+        # container baru dibuat pas beneran nyimpen nilai
+        if behaviour is None:
+            behaviour = ReportcardDormitory.objects.create(
+                academic_year=academic_year,
+                period=period,
+                level=level,
+                is_mid=is_mid
+            )
         for rubric in rubrics:
             score = request.POST.get(f'rubric_{rubric.id}')
             if score:
@@ -8016,7 +8017,7 @@ def dorm_table(request):
     })
 
 @login_required
-role_required('Dorm Mentor', 'Leaders')
+@role_required('Dorm Mentor', 'Leaders')
 def dorm_edit(request, pk):
     behaviour = get_object_or_404(
         ReportcardDormitory.objects.select_related('academic_year', 'period', 'level'),
@@ -9725,3 +9726,188 @@ def dorm_narr_del(request, pk):
         'narrations': narrations,
     })
 
+
+# ENTRY NILAI ASRAMA PER INDIKATOR RUBRIK
+from django.db.models import Prefetch
+
+
+@method_decorator(role_required('Dorm Mentor', 'Leaders'), name='dispatch')
+class DormIndicatorEntryWizard(LoginRequiredMixin, SessionWizardView):
+    template_name = "partials/gradebook/dorm_indicator_entry.html"
+
+    form_list = [
+        ("0", DormBehaviourRubricIndicatorSearch),
+        ("1", StudentListFormSet),
+    ]
+
+    def get(self, request, *args, **kwargs):
+        """?step=1 (coming back from the grading page) keeps the stored selection, anything else starts fresh."""
+        goto_step = request.GET.get('step')
+        if goto_step in self.steps.all and self.get_cleaned_data_for_step('0'):
+            self.storage.current_step = goto_step
+            return self.render(self.get_form())     # unbound form, so the graded badges are recalculated
+
+        self.storage.reset()
+        self.storage.current_step = self.steps.first
+        return self.render(self.get_form())
+
+    def get_form_initial(self, step):
+        initial = super().get_form_initial(step)
+
+        if step == '1':
+            data0 = self.get_cleaned_data_for_step('0')
+            if not data0:
+                return initial
+
+            # students of that year / level (all classmember__ filters in ONE filter() -> same class row)
+            students = Student.objects.filter(
+                is_active=True,
+                classmember__is_active=True,
+                classmember__kelas__academic_year=data0['academic_year'],
+                classmember__kelas__level=data0['level'],
+            )
+            if data0.get('dorm'):   # no Dorm model yet: Boys dorm = male students, Girls dorm = female students
+                students = students.filter(registration_data__gender={'B': 'M', 'G': 'F'}[data0['dorm']])
+            students = students.distinct().order_by('registration_data__first_name', 'registration_data__last_name')
+
+            # how many indicators each student already has a scale for in this year / period / level
+            n_indicators = RubricIndicator.objects.count()
+            n_scored = dict(
+                StudentDormDetailReport.objects.filter(
+                    dorm__behaviour__academic_year=data0['academic_year'],
+                    dorm__behaviour__period=data0['period'],
+                    dorm__behaviour__level=data0['level'],
+                    dorm__behaviour__is_mid=False,
+                ).values('dorm__student_id')
+                .annotate(n=Count('rubric_indicator', distinct=True))
+                .values_list('dorm__student_id', 'n')
+            )
+
+            initial_list = []
+            for student in students:
+                done = n_scored.get(student.id, 0)
+                initial_list.append({
+                    'student': student.id,
+                    'is_graded': n_indicators > 0 and done >= n_indicators,
+                    'n_scored': done,
+                    'n_indicators': n_indicators,
+                    'is_active': True,
+                })
+            return initial_list
+
+        return initial
+
+    def get_form_kwargs(self, step=None):
+        kwargs = super().get_form_kwargs(step)
+        if step == '1':
+            initial = self.get_form_initial(step)
+            kwargs['form_kwargs_list'] = [{'form_index': i} for i in range(len(initial))]
+        return kwargs
+
+    def get_context_data(self, form, **kwargs):
+        context = super().get_context_data(form=form, **kwargs)
+        data0 = self.get_cleaned_data_for_step('0')
+        if self.steps.current == '1' and data0:
+            context.update({
+                'selected_academic_year': data0['academic_year'],
+                'selected_period': data0['period'],
+                'selected_level': data0['level'],
+                'selected_dorm': dict(DORM_CHOICES).get(data0.get('dorm'), 'Boys & Girls'),
+            })
+        return context
+
+    def done(self, form_list, **kwargs):
+        # the scores are saved per student by student_dorm_indicator_grading, nothing left to save here
+        messages.success(self.request, "Dormitory indicator grading has been finalized!")
+        return redirect('dorm-indicator-entry')
+
+
+@login_required
+@role_required('Dorm Mentor', 'Leaders')
+def student_dorm_indicator_grading(request, pk):
+    student = get_object_or_404(Student.objects.select_related('registration_data'), pk=pk)
+
+    # NAMA KEY HARUS SAMA: class DormIndicatorEntryWizard -> key wizard_dorm_indicator_entry_wizard
+    wizard_data = request.session.get('wizard_dorm_indicator_entry_wizard', {})
+    step_data = wizard_data.get('step_data', {}).get('0', {})
+
+    def get_id(field):     # session stores values as lists: {'0-level': ['3']}
+        val = step_data.get(f'0-{field}')
+        return val[0] if isinstance(val, list) and val else val
+
+    academic_year = AcademicYear.objects.filter(pk=get_id('academic_year')).first()
+    period = LearningPeriod.objects.filter(pk=get_id('period')).first()
+    level = GradeLevel.objects.filter(pk=get_id('level')).first()
+    if not (academic_year and period and level):
+        messages.warning(request, "Please choose the academic year, period and level first.")
+        return redirect('dorm-indicator-entry')
+
+    # the student must be in the selection (stops grading other students by editing the URL)
+    dorm = get_id('dorm')
+    in_selection = ClassMember.objects.filter(
+        student=student, is_active=True,
+        kelas__academic_year=academic_year, kelas__level=level,
+    ).exists()
+    if not in_selection or (dorm and student.registration_data.gender != {'B': 'M', 'G': 'F'}[dorm]):
+        raise Http404("This student is not in the selected academic year / level / dorm.")
+
+    # rubrics with their indicators (2 queries total), only rubrics that have indicators
+    rubrics = Rubric.objects.order_by('type', 'index').prefetch_related(
+        Prefetch('rubricindicator_set', queryset=RubricIndicator.objects.order_by('index', 'id'), to_attr='indicators'))
+    rubrics = [r for r in rubrics if r.indicators]
+
+    # filter, not get_or_create: an empty container would show up in dorm_narr_table
+    behaviour = ReportcardDormitory.objects.filter(
+        academic_year=academic_year, period=period, level=level, is_mid=False).first()
+
+    if request.method == 'POST':
+        with transaction.atomic():
+            if behaviour is None:
+                behaviour = ReportcardDormitory.objects.create(
+                    academic_year=academic_year, period=period, level=level, is_mid=False)
+            for rubric in rubrics:
+                parent = None
+                for ind in rubric.indicators:
+                    scale = request.POST.get(f'indicator_{ind.id}')
+                    if scale not in dict(SCALE_CHOICES):    # skipped / invalid radio
+                        continue
+                    if parent is None:   # the rubric's StudentDormitoryReport, created on its first scored indicator
+                        parent, _ = StudentDormitoryReport.objects.get_or_create(
+                            student=student, behaviour=behaviour, rubric=rubric)
+                    StudentDormDetailReport.objects.update_or_create(
+                        dorm=parent, rubric_indicator=ind, defaults={'scale': int(scale)})
+            log_activity(request.user, student, 'change', f"Saved dormitory indicator scores for {level} / {period}")
+
+        messages.success(request, f"Saved indicator scores for {student.registration_data.first_name}.")
+        return HttpResponseRedirect(f"{reverse('dorm-indicator-entry')}?step=1")
+
+    # saved scales, to pre-check the radios and fill the x/y badges
+    existing = {}
+    if behaviour:
+        existing = dict(StudentDormDetailReport.objects.filter(dorm__student=student, dorm__behaviour=behaviour)
+                        .values_list('rubric_indicator_id', 'scale'))
+    for rubric in rubrics:
+        for ind in rubric.indicators:
+            ind.existing_scale = str(existing.get(ind.id, ''))    # SCALE_CHOICES keys are strings
+        rubric.n_scored = sum(1 for ind in rubric.indicators if ind.existing_scale)
+
+    return render(request, 'partials/gradebook/dorm_indicator_grading.html', {
+        'student': student,
+        'academic_year': academic_year,
+        'period': period,
+        'level': level,
+        'dorm': dict(DORM_CHOICES).get(dorm, 'Boys & Girls'),
+        'rubrics': rubrics,
+        'scale_choices': SCALE_CHOICES,
+    })
+
+
+@login_required
+@role_required('Dorm Mentor', 'Leaders')
+@require_POST
+def dorm_indicator_count(request, pk):
+    """HTMX: count the checked radios of one rubric (pk = Rubric id) and return its x/y badge. Saves nothing."""
+    indicator_ids = list(RubricIndicator.objects.filter(rubric_id=pk).values_list('id', flat=True))   # 1 small query
+    done = sum(1 for i in indicator_ids if request.POST.get(f'indicator_{i}'))
+    return render(request, 'partials/gradebook/dorm_indicator_partials/count_badge.html',
+                  {'rubric_id': pk, 'done': done, 'total': len(indicator_ids)})

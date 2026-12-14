@@ -1,0 +1,5 @@
+{# x/y badge of one rubric: used on page load (include) and returned by dorm_indicator_count (HTMX) #}
+<span id="count-{{ rubric_id }}"
+      class="badge shrink-0 {% if done == total %}badge-success text-white{% elif done %}badge-info{% else %}badge-warning{% endif %}">
+    {{ done }}/{{ total }}
+</span>

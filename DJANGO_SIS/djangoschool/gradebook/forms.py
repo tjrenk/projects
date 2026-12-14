@@ -3916,3 +3916,31 @@ class GetDormRubricNarration(GetBehaviourRubricNarration):
 
 class RubricDormNarrationCreateFormFormset(RubricBehaviourNarrationCreateFormFormset):
     pass
+
+
+DORM_CHOICES = [
+    ("B", "Boys"),
+    ("G", "Girls"),
+]
+class DormBehaviourRubricIndicatorSearch(forms.Form):
+    """Step 0 of DormIndicatorEntryWizard. Period and level are required: the scores are stored
+    under one ReportcardDormitory (academic year / period / level)."""
+    academic_year = forms.ModelChoiceField(queryset=AcademicYear.objects.all())
+    period = forms.ModelChoiceField(
+        queryset=LearningPeriod.objects.filter(period_name__icontains='semester').select_related('academic_year'),
+    )
+    level = forms.ModelChoiceField(queryset=GradeLevel.objects.all())
+    dorm = forms.ChoiceField(choices=DORM_CHOICES, required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs['class'] = 'custom-select mb-4'
+
+    def clean(self):
+        cd = super().clean()
+        ay, period = cd.get('academic_year'), cd.get('period')
+        if ay and period and period.academic_year_id != ay.id:
+            self.add_error('period', "This period doesn't belong to the selected academic year.")
+        return cd
+        

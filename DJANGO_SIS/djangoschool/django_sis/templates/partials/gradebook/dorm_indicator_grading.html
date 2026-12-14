@@ -1,0 +1,95 @@
+{% extends "base_gradebook.html" %}
+
+{% block content %}
+<div class="flex-1 card card-compact bg-base-100 shadow-md p-4 mb-4">
+    <div class="collapse-title text-xl font-medium mb-4">Student's Dorm Behaviour Grading (Indicators)</div>
+
+    <!-- Student Information Header -->
+    <div class="grid grid-cols-5 gap-4 mb-6 p-4 bg-base-200 rounded-lg">
+        <div>
+            <p class="text-gray-600 text-sm"><strong>NIM:</strong></p>
+            <p class="text-lg font-semibold">{{ student.id_number|default:"-" }}</p>
+        </div>
+        <div>
+            <p class="text-gray-600 text-sm"><strong>Nama Siswa:</strong></p>
+            <p class="text-lg font-semibold">{{ student.registration_data.first_name }} {{ student.registration_data.last_name }}</p>
+        </div>
+        <div>
+            <p class="text-gray-600 text-sm"><strong>Tahun Ajaran:</strong></p>
+            <p class="text-lg font-semibold">{{ academic_year.year }}</p>
+        </div>
+        <div>
+            <p class="text-gray-600 text-sm"><strong>Periode / Level:</strong></p>
+            <p class="text-lg font-semibold">{{ period.period_name }} / {{ level }}</p>
+        </div>
+        <div>
+            <p class="text-gray-600 text-sm"><strong>Asrama:</strong></p>
+            <p class="text-lg font-semibold">{{ dorm }}</p>
+        </div>
+    </div>
+
+    <form method="post">
+        {% csrf_token %}
+
+        {# one accordion per rubric; closed sections still submit their radios #}
+        <div class="flex flex-col gap-2">
+            {% for rubric in rubrics %}
+            {# a radio's change event bubbles up to <details>; HTMX posts the whole form and swaps in the new badge #}
+            <details class="collapse collapse-arrow border border-base-300 bg-base-100" {% if forloop.first %}open{% endif %}
+                     hx-post="{% url 'dorm-indicator-count' rubric.id %}"
+                     hx-trigger="change"
+                     hx-target="#count-{{ rubric.id }}"
+                     hx-swap="outerHTML">
+                <summary class="collapse-title flex items-center gap-2 pr-12">
+                    <span class="badge {% if rubric.type == 'Spiritual' %}badge-info{% else %}badge-success{% endif %} shrink-0">
+                        {{ rubric.get_type_display }}
+                    </span>
+                    <span class="font-semibold flex-1">{{ rubric.description|default:"" }}</span>
+                    {% include "partials/gradebook/dorm_indicator_partials/count_badge.html" with rubric_id=rubric.id done=rubric.n_scored total=rubric.indicators|length %}
+                </summary>
+                <div class="collapse-content">
+                    <div class="table-responsive">
+                        <table class="table table-bordered align-middle">
+                            <thead class="bg-base-200">
+                                <tr>
+                                    <th style="width: 5%;">#</th>
+                                    <th style="width: 45%;">Indicator</th>
+                                    {% for code, label in scale_choices %}
+                                    <th class="text-center" style="width: 12.5%;">{{ code }}<br><span class="text-xs font-normal">{{ label }}</span></th>
+                                    {% endfor %}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for ind in rubric.indicators %}
+                                <tr>
+                                    <td>{{ forloop.counter }}</td>
+                                    <td>{{ ind.indicator_text }}</td>
+                                    {% for code, label in scale_choices %}
+                                    <td class="text-center">
+                                        <input type="radio" class="radio radio-primary radio-sm"
+                                               name="indicator_{{ ind.id }}" value="{{ code }}"
+                                               title="{{ label }}"
+                                               {% if ind.existing_scale == code %}checked{% endif %}>
+                                    </td>
+                                    {% endfor %}
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </details>
+            {% empty %}
+            <div class="alert alert-warning">No rubric indicators have been set up yet.</div>
+            {% endfor %}
+        </div>
+
+        <div class="mt-6 flex gap-2">
+            <a href="{% url 'dorm-indicator-entry' %}?step=1" class="btn-sm btn-error btn rounded-md legitRipple">Cancel</a>
+            {% if rubrics %}
+                <button type="submit" class="btn btn-primary btn-sm">Save Grades</button>
+            {% endif %}
+        </div>
+    </form>
+</div>
+{% endblock %}

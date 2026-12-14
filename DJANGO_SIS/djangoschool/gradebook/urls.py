@@ -96,6 +96,11 @@ urlpatterns = [
     path('dorm-rubric-pdf/<int:pk>', views.dorm_pdf, name='dorm-rubric-pdf'),
     path("dorm/<int:pk>/set-print-date/", views.set_print_dorm_date, name="set-print-dorm-date"),
 
+    # DORMITORY RUBRIC INDICATOR ENTRY
+    path('dorm-indicator-entry/', views.DormIndicatorEntryWizard.as_view(), name='dorm-indicator-entry'),
+    path('dorm-indicator-grading/<int:pk>', views.student_dorm_indicator_grading, name='student-dorm-indicator-grading'),
+    path('dorm-indicator-count/<int:pk>', views.dorm_indicator_count, name='dorm-indicator-count'),
+
     # BEHAVIOUR DESCRIPTION TEMPLATE
     path("behaviour-narration", views.BehaviourNarrationWizard.as_view(), name="behaviour-narr"),
     path("behaviour-narration-table", views.behaviour_narr_table, name="behaviour-narr-table"),
