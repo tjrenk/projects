@@ -1,5 +1,6 @@
 {% load django_htmx %}
 {% load static %}
+{% load gradebook_tags %}
 <!DOCTYPE html>
 <html data-use-i18n="1" data-theme="" class="custom-scrollbars" lang="en-us" dir="ltr">
 
@@ -178,9 +179,15 @@
     </div>
 
     <div class="navbar-end">
-        {% if user.is_authenticated %}
-            <span class="text-sm font-bold hidden lg:block mr-2">Hello, {{ user.first_name }} {{ user.last_name }} ({{ user.username }})</span>
+{% if user.is_authenticated %}
+    {% semester_aktif as sem %}
+    <div class="hidden lg:flex flex-col items-end leading-tight mr-5 mt-3">
+        <span class="text-sm font-bold">Hello, {{ user.first_name }} {{ user.last_name }} ({{ user.username }})</span>
+        {% if sem %}
+            <span class="text-xs font-bold">{{ sem }}</span>
         {% endif %}
+    </div>
+{% endif %}
 
         <div class="dropdown dropdown-bottom dropdown-end">
             <div tabindex="0" role="button" class="btn btn-ghost btn-sm m-1">

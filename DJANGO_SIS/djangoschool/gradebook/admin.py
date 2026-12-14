@@ -258,6 +258,10 @@ class GradeEntryAdmin(admin.ModelAdmin):
 class RubricIndicatorAdmin(admin.TabularInline):
     model = RubricIndicator
 
+class RubricIndicatorModelAdmin(admin.ModelAdmin):
+    list_display = ("rubric", "indicator_text", "index")
+    list_filter = ["rubric", "indicator_text", "index"]
+
 
 class RubricAdmin(admin.ModelAdmin):
     list_display = ("type", "description", "index")
@@ -484,9 +488,9 @@ admin.site.register(Weighting, WeightingAdmin)
 admin.site.register(PassingGrade, PassingGradeAdmin)
 admin.site.register(GradeEntry, GradeEntryAdmin)
 admin.site.register(Rubric, RubricAdmin)
+admin.site.register(RubricIndicator, RubricIndicatorModelAdmin)
 admin.site.register(StudentReportcard, StudentReportcardAdmin)
 admin.site.register(StudentReportExtra, StudentReportExtraAdmin)
-# admin.site.register(RubricIndicator)
 # admin.site.register(StudentReportcard, StudentReportcardHistory)
 admin.site.register(ReportcardGrade, ReportCardGradeHistory)
 # admin.site.register(GradeLevel, GradeLevelAdmin)

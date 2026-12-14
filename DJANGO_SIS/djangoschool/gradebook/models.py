@@ -37,6 +37,14 @@ TEMPLATE_TYPE_CHOICES = [
     ("D", "Dormitory")
 ]
 
+SCALE_CHOICES = [
+    ("1", "Tidak pernah"),
+    ("2", "Kadang-kadang"),
+    ("3", "Sering"),
+    ("4", "Selalu"),
+
+]
+
 class Subject(models.Model):
     subject_name = models.CharField(max_length=100, unique=True)
     short_name = models.CharField(max_length=5, blank=True, null=True)
@@ -261,6 +269,7 @@ class StudentBehaviourReport(models.Model):
         """Convenience method: render the linked template with this entry's data."""
         return self.student.render(self)
 
+
 class StudentReportExtra(models.Model):
     reportcard = models.ForeignKey(StudentReportcard, on_delete=models.CASCADE)
     extra_type = models.CharField(max_length=2, choices=EXTRA_CHOICES)
@@ -296,6 +305,13 @@ class StudentDormitoryReport(models.Model):
     def rendered_sentence(self):
         """Convenience method: render the linked template with this entry's data."""
         return self.student.render(self)
+
+class StudentDormDetailReport(models.Model):
+    dorm = models.ForeignKey(StudentDormitoryReport, on_delete=models.CASCADE)
+    rubric_indicator = models.ForeignKey(RubricIndicator, on_delete=models.CASCADE)
+    scale = models.IntegerField(default=1, choices=SCALE_CHOICES)
+    grade = models.CharField(max_length=1, choices=GRADE_CHOICES)
+    description = models.TextField(null=True, blank=True)
 
 class ReportcardPersonalDev(models.Model):
     reporcard = models.ForeignKey(StudentReportcard, on_delete=models.CASCADE)

@@ -141,18 +141,24 @@ def set_final_grade(sender, instance, **kwargs):
 #         else:
 #             instance.grade = "E"
 
+# def set_rubric_grade(sender, instance, **kwargs):
+#     old = sender.objects.filter(pk=instance.pk).only('score', 'grade').first() if instance.pk else None
+#
+#     if old is None:
+#         if not instance.grade:
+#             instance.grade = calc_letter_grade(instance.score)
+#         return
+#
+#     was_auto = not old.grade or old.grade == calc_letter_grade(old.score)
+#
+#     if was_auto:
+#         instance.grade = calc_letter_grade(instance.score)
 def set_rubric_grade(sender, instance, **kwargs):
-    old = sender.objects.filter(pk=instance.pk).only('score', 'grade').first() if instance.pk else None
-
-    if old is None:
-        if not instance.grade:
-            instance.grade = calc_letter_grade(instance.score)
-        return
-
-    was_auto = not old.grade or old.grade == calc_letter_grade(old.score)
-
-    if was_auto:
-        instance.grade = calc_letter_grade(instance.score)
+    # Nilai sikap & nilai asrama tidak punya input grade manual (form entry & edit
+    # hanya mengisi score), jadi grade SELALU diturunkan dari score. Logika
+    # "was_auto" yang lama membuat grade yang sudah tidak cocok dengan range
+    # (data lama / edit lewat admin) terkunci selamanya.
+    instance.grade = calc_letter_grade(instance.score)
 
 def set_rubric_desc(sender, instance, **kwargs):
     def render_template_text(grade):
@@ -184,6 +190,12 @@ def set_rubric_desc(sender, instance, **kwargs):
         if new_text:
             instance.description = new_text
 
+def set_dorm_grade(sender, instance, **kwargs):
+    # Nilai asrama tidak punya input grade manual (form entry & edit hanya
+    # mengisi score), jadi grade SELALU diturunkan dari score. Logika
+    # "was_auto" di set_rubric_grade membuat grade lama yang sudah tidak cocok
+    # dengan range (data lama / edit lewat admin) terkunci selamanya.
+    instance.grade = calc_letter_grade(instance.score)
 
 def set_dorm_desc(sender, instance, **kwargs):
     def render_template_text(grade):
@@ -346,8 +358,11 @@ pre_save.connect(set_rubric_desc, StudentBehaviourReport)
 post_save.connect(set_rubric_desc, StudentBehaviourReport)
 
 # nilai asrama
-pre_save.connect(set_rubric_grade, StudentDormitoryReport)
-post_save.connect(set_rubric_grade, StudentDormitoryReport)
+# pre_save.connect(set_rubric_grade, StudentDormitoryReport)
+# post_save.connect(set_rubric_grade, StudentDormitoryReport)
+
+pre_save.connect(set_dorm_grade, StudentDormitoryReport)
+post_save.connect(set_dorm_grade, StudentDormitoryReport)
 
 pre_save.connect(set_dorm_desc, StudentDormitoryReport)
 post_save.connect(set_dorm_desc, StudentDormitoryReport)

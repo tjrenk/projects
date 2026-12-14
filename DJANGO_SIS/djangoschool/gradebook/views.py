@@ -616,6 +616,7 @@ def logout_view(request):
 
 
 @login_required
+@role_required('Teachers', 'Leaders')
 def attendance(request):  # musti di cek ini kefilter berdasarkan guru apa kgk list siswany
     # cannot unpack non-iterable ForwardManyToOneDescriptor object
     # current_teacher = get_object_or_404(Teacher, user=request.user)
@@ -1239,6 +1240,7 @@ def midterm_report_pdf(request, student_id=None):
 
 
 # @method_decorator(perm_required('gradebook.change_studentreportcard'), name='dispatch')
+@method_decorator(role_required('Teachers', 'Leaders'), name='dispatch')
 class ReportCardForm(LoginRequiredMixin, SessionWizardView):
     template_name = "partials/gradebook/report_card.html"
 
@@ -1830,7 +1832,6 @@ class AssignmentLedgerGenerator(ReportGenerator):
             "registration_data__last_name",
         ]
 
-
 class AssignmentScoreField(ComputationField):
     name = "assignmentscorecolumn"
     calculation_field = "score"
@@ -1845,6 +1846,7 @@ class AssignmentScoreField(ComputationField):
 
         return f"F-{ah.date.strftime('%d/%m/%Y')}" if ah.assignment.short_name == "FORM" else f"S-{ah.date.strftime('%d/%m/%Y')}" if ah.assignment.short_name == "SUMM" else "ASGN-N/A"
 
+@method_decorator(role_required('Teachers', 'Leaders'), name='dispatch')
 class ReportCardGradeSummary(LoginRequiredMixin, ReportView):
     template_name = "partials/gradebook/report.html"
 
@@ -2174,6 +2176,7 @@ def get_subjects_ledger(request):
 #     return redirect('ge-table')  # Sesuaikan dengan nama URL routing tabel kamu
 
 @login_required
+@role_required('Teachers', 'Leaders')
 def ge_table(request):
     user = request.user
     teacher = Teacher.objects.filter(user=user).first()
@@ -2280,6 +2283,7 @@ def ge_table(request):
 
 # INGET YA ID ASSIGNMENTDETAIL != ID ASSIGNMENTHEAD PANTES DRTD NGACO MULU QUERYSETNYA
 @login_required
+@role_required('Teachers', 'Leaders')
 def ge_edit(request, pk):
     parent_head = get_object_or_404(
         AssignmentHead.objects.select_related(
@@ -2395,7 +2399,8 @@ def get_cpmp_target_for_head(request):
 #         return render(request, "partials/field_display.html", {"obj": obj})
 #     return render(request, "partials/field_edit.html", {"obj": obj})
 
-
+@login_required
+@role_required('Teachers', 'Leaders')
 def ge_del(request, pk):
     ahead = get_object_or_404(AssignmentHead.objects.prefetch_related('cpmp_target'), pk=pk)
     cpmp_trg = '\n'.join(target.text for target in ahead.cpmp_target.all())
@@ -2417,6 +2422,7 @@ def ge_del(request, pk):
 
 # WARNING: UNOPTIMIZED
 @login_required
+@role_required('Teachers', 'Leaders')
 def tc_table(request):
     user = request.user
     superadmin = user.is_superuser
@@ -2518,6 +2524,7 @@ def tc_table(request):
 
 
 @login_required
+@role_required('Teachers', 'Leaders')
 def tc_view(request, pk):
     # 1. Get the reference detail to find the 'Head' assignment
     # target_detail = get_object_or_404(AssignmentDetail, pk=pk)
@@ -2585,7 +2592,8 @@ def tc_view(request, pk):
         'breadcrumb_extra': str(parent_head.ht_comment)
     })
 
-
+@login_required
+@role_required('Teachers', 'Leaders')
 def tc_del(request, pk):
     src = get_object_or_404(StudentReportcard, pk=pk)
     if request.method == 'POST':
@@ -2642,6 +2650,7 @@ StudentListFormSet = formset_factory(StudentListForm, formset=StudentListFormSet
 
 
 # ENTRY NILAI SIKAP
+@method_decorator(role_required('Teachers', 'Leaders'), name='dispatch')
 class RubricEntryWizard(LoginRequiredMixin, SessionWizardView):
     # Definisikan template untuk setiap step (opsional, bisa pakai satu template saja)
     template_name = "partials/gradebook/rubric_entry.html"
@@ -2962,6 +2971,7 @@ def student_behavior_grading(request, pk):
 
 
 @login_required
+@role_required('Teachers', 'Leaders')
 def rb_table(request):
     user = request.user
     teacher = Teacher.objects.filter(user=user).first()
@@ -3046,6 +3056,7 @@ def rb_table(request):
     })
 
 @login_required
+@role_required('Teachers', 'Leaders')
 def rb_edit(request, pk):
     behaviour = get_object_or_404(
         ReportcardBehaviour.objects.select_related('academic_year', 'period', 'level'),
@@ -3104,6 +3115,7 @@ def set_print_rubric_date(request, pk):
                   {"form": form, "pk": pk, "student_id": request.GET.get("student")})
 
 @login_required
+@role_required('Teachers', 'Leaders')
 def rb_del(request, pk):
     behaviour = get_object_or_404(
         ReportcardBehaviour.objects.select_related('academic_year', 'period', 'level'),
@@ -3130,6 +3142,7 @@ def rb_del(request, pk):
     })
 
 @login_required
+@role_required('Teachers', 'Leaders')
 def rb_pdf(request, pk):
     behaviour = get_object_or_404(
         ReportcardBehaviour.objects.select_related('academic_year', 'period', 'level'),
@@ -4340,7 +4353,7 @@ def calculate_for_subjects(academic_year, level, period, is_mid, subjects=None):
     results.sort(key=lambda r: (r['student_name'], r['subject'].subject_name))
     return results, empty
 
-
+@method_decorator(role_required('Teachers', 'Leaders'), name='dispatch')
 class AssignmentAvgWizard(LoginRequiredMixin, SessionWizardView):
     template_name = "partials/gradebook/assignment_avg.html"
 
@@ -4902,7 +4915,7 @@ def print_grade_list(request, pk):
     filename = f"grade_entry_{current_course.short_name}_{parent_head.date}.pdf"
     return FileResponse(buf, as_attachment=False, filename=filename)
 
-
+@method_decorator(role_required('Counselor', 'Leaders'), name='dispatch')
 class PersonalDevWizard(LoginRequiredMixin, SessionWizardView):
     template_name = 'partials/gradebook/personal_dev.html'
 
@@ -5114,6 +5127,7 @@ def get_student_pd(request):
     return render(request, "partials/gradebook/pdevelopment_partials/student.html", context)
 
 @login_required
+@role_required('Counselor', 'Leaders')
 def pdev_table(request):
     order_field, sort_by, sort_dir = get_sort_params(request, {
         'student':       'reporcard__student__registration_data__first_name',
@@ -5177,6 +5191,7 @@ def pdev_table(request):
 
 
 @login_required
+@role_required('Counselor', 'Leaders')
 def pdev_edit(request, pk):
     instance = get_object_or_404(ReportcardPersonalDev, pk=pk)
     queryset = ReportcardPersonalDev.objects.filter(reporcard=instance.reporcard)
@@ -5246,6 +5261,7 @@ def pdev_edit(request, pk):
     })
 
 @login_required
+@role_required('Counselor', 'Leaders')
 def pdev_del(request, pk):
     pdev = get_object_or_404(ReportcardPersonalDev, pk=pk)
     if request.method == 'POST':
@@ -6167,7 +6183,7 @@ class AssignmentCategoryCountField(ComputationField):
         return assignment_type.short_name if assignment_type else "N/A"
 
 
-
+@method_decorator(role_required('Teachers', 'Leaders'), name='dispatch')
 class HomeroomAssignmentMonitor(LoginRequiredMixin, ReportView):
     template_name = "partials/gradebook/hr_monitor.html"
     report_title = "Assignment Grading Monitor"
@@ -6479,6 +6495,7 @@ def midterm_reportcard_pdf(request, pk):
 
 # DISCLAIMER: nggak cuma buat mid doang sih ini, final juga
 @login_required
+@role_required('Admission', 'Leaders')
 def print_midterm_report(request, pk):
     reportcard = get_object_or_404(
         StudentReportcard.objects.select_related(
@@ -7179,6 +7196,7 @@ def cpmp_delete_ge(request, pk):
 
 
 @login_required
+@role_required('Teachers', 'Leaders')
 def cpmp_table(request):
     user = request.user
     teacher = Teacher.objects.filter(user=user).first()
@@ -7272,6 +7290,7 @@ def cpmp_table(request):
 
 
 @login_required
+@role_required('Teachers', 'Leaders')
 def hr_monitor_table(request):
     form = HomeroomAssignmentMonitorForm(request.GET or None)
     types = dict(AssignmentType.objects.filter(short_name__in=['FORM', 'SUMM']).values_list('short_name', 'id'))
@@ -7324,6 +7343,7 @@ def hr_monitor_table(request):
 
 
 @login_required
+@role_required('Teachers', 'Leaders')
 def hr_monitor_pdf(request):
     form = HomeroomAssignmentMonitorForm(request.GET)
     if not form.is_valid() or not form.cleaned_data.get('academic_year'):
@@ -7441,6 +7461,7 @@ AbsentCountField = SlickReportField.create(
 
 
 @login_required
+@role_required('Teachers', 'Leaders')
 def ClassAttendanceLedger(request):
     user = request.user
     form = ClassAttendanceRecap(request.GET or None, user=user)
@@ -7480,6 +7501,7 @@ def ClassAttendanceLedger(request):
 
 
 @login_required
+@role_required('Teachers', 'Leaders')
 def class_attendance_ledger_pdf(request):
     user = request.user
     form = ClassAttendanceRecap(request.GET, user=user)
@@ -7595,6 +7617,7 @@ def class_attendance_ledger_pdf(request):
 
 
 # ENTRY NILAI ASRAMA
+@method_decorator(role_required('Dorm Mentor', 'Leaders'), name='dispatch')
 class DormRubricEntryWizard(LoginRequiredMixin, SessionWizardView):
     # Definisikan template untuk setiap step (opsional, bisa pakai satu template saja)
     template_name = "partials/gradebook/dorm_rubric_entry.html"
@@ -7829,6 +7852,7 @@ def get_kelas_dorm(request):
 
 
 @login_required
+@role_required('Dorm Mentor', 'Leaders')
 def student_dormitory_grading(request, pk):
     try:
         student = Student.objects.select_related('registration_data').get(pk=pk)
@@ -7908,6 +7932,7 @@ def student_dormitory_grading(request, pk):
 
 
 @login_required
+@role_required('Dorm Mentor', 'Leaders')
 def dorm_table(request):
     user = request.user
     teacher = Teacher.objects.filter(user=user).first()
@@ -7991,6 +8016,7 @@ def dorm_table(request):
     })
 
 @login_required
+role_required('Dorm Mentor', 'Leaders')
 def dorm_edit(request, pk):
     behaviour = get_object_or_404(
         ReportcardDormitory.objects.select_related('academic_year', 'period', 'level'),
@@ -8046,6 +8072,7 @@ def dorm_edit(request, pk):
     })
 
 @login_required
+@role_required('Dorm Mentor', 'Leaders')
 def dorm_del(request, pk):
     behaviour = get_object_or_404(
         ReportcardDormitory.objects.select_related('academic_year', 'period', 'level'),
@@ -8080,6 +8107,7 @@ def set_print_dorm_date(request, pk):
     })
 
 @login_required
+@role_required('Dorm Mentor', 'Leaders')
 def dorm_pdf(request, pk):
     behaviour = get_object_or_404(
         ReportcardDormitory.objects.select_related('academic_year', 'period', 'level'),
@@ -8919,6 +8947,7 @@ def student_transcript_select(request):
 #     })
 
 # @method_decorator(perm_required('gradebook.change_reportcardnarrationtemplate'), name='dispatch')
+@method_decorator(role_required('Teachers', 'Leaders'), name='dispatch')
 class FinalRPCNarrationForm(LoginRequiredMixin, SessionWizardView):
     template_name = "partials/gradebook/rpc_final_narration.html"
 
@@ -9064,6 +9093,7 @@ def apply_rubric_texts(report_model, academic_year, rubric, texts, old_texts, pe
 
 
 @login_required
+@role_required('Teachers', 'Leaders')
 def rpc_narr_table(request):
     user = request.user
     is_admin = user.is_staff or user.is_superuser
@@ -9159,6 +9189,7 @@ def rpc_narr_table(request):
 
 
 @login_required
+@role_required('Teachers', 'Leaders')
 # @perm_required('gradebook.change_reportcardnarrationtemplate')
 def rpc_narr_edit(request, pk):
     # the row clicked in the table decides which subject/level pair gets edited
@@ -9236,6 +9267,7 @@ def rpc_narr_edit(request, pk):
     })
 
 @login_required
+@role_required('Teachers', 'Leaders')
 def rpc_narr_del(request, pk):
     narration = get_object_or_404(narr_scope(request.user).select_related('subject', 'level'), pk=pk)
 
@@ -9263,7 +9295,7 @@ def behaviour_narr_scope(user):
     qs = ReportcardRubricTemplate.objects.filter(type='B')
     return qs if behaviour_narr_access(user) else qs.none()
 
-
+@method_decorator(role_required('Teachers', 'Leaders'), name='dispatch')
 class BehaviourNarrationWizard(LoginRequiredMixin, SessionWizardView):
     template_name = "partials/gradebook/behaviour_narr.html"
 
@@ -9335,6 +9367,7 @@ class BehaviourNarrationWizard(LoginRequiredMixin, SessionWizardView):
 
 
 @login_required
+@role_required('Teachers', 'Leaders')
 def behaviour_narr_table(request):
     narr_data = behaviour_narr_scope(request.user)
 
@@ -9390,6 +9423,7 @@ def behaviour_narr_table(request):
 
 
 @login_required
+@role_required('Teachers', 'Leaders')
 def behaviour_narr_edit(request, pk):
     # the row clicked in the table decides which academic year / rubric pair gets edited
     instance = get_object_or_404(behaviour_narr_scope(request.user).select_related('academic_year', 'rubric'), pk=pk)
@@ -9426,6 +9460,7 @@ def behaviour_narr_edit(request, pk):
 
 
 @login_required
+@role_required('Teachers', 'Leaders')
 def behaviour_narr_del(request, pk):
     if not (request.user.is_staff or request.user.is_superuser):    # same as the delete icon: admins only
         raise Http404
@@ -9477,7 +9512,7 @@ def dorm_narr_scope(user):
     qs = ReportcardRubricTemplate.objects.filter(type='D')
     return qs if behaviour_narr_access(user) else qs.none()
 
-
+@method_decorator(role_required('Dorm Mentor', 'Leaders'), name='dispatch')
 class DormNarrationWizard(LoginRequiredMixin, SessionWizardView):
     template_name = "partials/gradebook/dorm_narr.html"
 
@@ -9549,6 +9584,7 @@ class DormNarrationWizard(LoginRequiredMixin, SessionWizardView):
 
 
 @login_required
+@role_required('Dorm Mentor', 'Leaders')
 def dorm_narr_table(request):
     narr_data = dorm_narr_scope(request.user)
 
@@ -9606,6 +9642,7 @@ def dorm_narr_table(request):
 
 
 @login_required
+@role_required('Dorm Mentor', 'Leaders')
 def dorm_narr_edit(request, pk):
     # the row clicked in the table decides which academic year / rubric pair gets edited
     instance = get_object_or_404(dorm_narr_scope(request.user).select_related('academic_year', 'rubric'), pk=pk)
@@ -9642,6 +9679,7 @@ def dorm_narr_edit(request, pk):
 
 
 @login_required
+@role_required('Dorm Mentor', 'Leaders')
 def dorm_narr_del(request, pk):
     if not (request.user.is_staff or request.user.is_superuser):    # same as the delete icon: admins only
         raise Http404

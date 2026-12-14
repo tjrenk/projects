@@ -3,6 +3,7 @@ from django.core.paginator import Paginator
 # Adjust the import below to match where your model actually lives
 from gradebook.models import *
 from admission.models import *
+from django_sis.views import get_semester_aktif
 
 register = template.Library()
 
@@ -154,3 +155,8 @@ def sortable_header(col, label, sort_by, sort_dir):
         'icon': icon,
         'is_active': sort_by == col,
     }
+# template tag
+@register.simple_tag
+def semester_aktif():
+    """{% semester_aktif as sem %} di template mana pun (perlu {% load gradebook_tags %}). Query hanya jalan kalau tag dipanggil."""
+    return get_semester_aktif()

@@ -2,6 +2,7 @@ from django.db.models import Q, F
 from django.shortcuts import get_object_or_404
 from django import forms
 from datetime import datetime
+from django.utils import timezone
 from slick_reporting.forms import BaseReportForm
 from django.forms import modelform_factory, formset_factory, modelformset_factory, BaseFormSet
 # from .models import GradeEntry, AssignmentHead, AssignmentDetail, StudentAttendance, ReportcardGrade, StudentReportcard, Subject, Course, LearningPeriod, AcademicYear, AssignmentType
@@ -536,6 +537,29 @@ class AssignmentHeadForm(forms.ModelForm):
         #     'topic': 'Topik',
         #     'max_score': 'Nilai Maksimal'
         # }
+
+    def clean_date(self):
+        tgl_ulangan = self.cleaned_data['date']
+        today = timezone.localdate()
+
+        # 1. deteksi term aktif: term yang rentang tanggalnya mencakup hari ini
+        term_aktif = LearningPeriod.objects.filter(
+            period_name__istartswith='term', date_start__lte=today, date_end__gte=today,
+        ).first()
+        if not term_aktif:
+            raise forms.ValidationError("Tidak ada term yang aktif hari ini.")
+
+        # 2. batas tanggal term aktif
+        batas_awal, batas_akhir = term_aktif.date_start, term_aktif.date_end
+
+        # 3. cek tanggal ulangan ada di dalam rentang tsb
+        if not (batas_awal <= tgl_ulangan <= batas_akhir):
+            # 5. gagal: notice tanggal tidak valid (wizard tetap di step 2)
+            raise forms.ValidationError(
+                f"Tanggal tidak valid, harus antara {batas_awal:%d/%m/%Y} dan {batas_akhir:%d/%m/%Y}.")
+
+        # 4. lolos: kembalikan tanggalnya, wizard lanjut & nanti disimpan di done()
+        return tgl_ulangan
 
 
 class AssignmentHeadEditForm(forms.ModelForm):
