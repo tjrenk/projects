@@ -1,0 +1,5 @@
+{# overall result of all rubrics: used on page load (include) and sent along by dorm_indicator_count (hx-swap-oob) #}
+<span id="total-score" {% if oob %}hx-swap-oob="true"{% endif %}
+      class="badge badge-lg badge-primary" title="total skala / skor maksimal × 4">
+    Total: {{ result|floatformat:2 }} / 4
+</span>

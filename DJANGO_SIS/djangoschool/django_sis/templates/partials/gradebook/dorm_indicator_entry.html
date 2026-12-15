@@ -81,7 +81,7 @@ input[name$="-student_name"] {
                                     {% if form.initial.is_graded %}
                                         <span class="badge badge-success text-white">Graded</span>
                                     {% elif form.initial.n_scored %}
-                                        <span class="badge badge-info">Partial ({{ form.initial.n_scored }}/{{ form.initial.n_indicators }})</span>
+                                        <span class="badge">Partial ({{ form.initial.n_scored }}/{{ form.initial.n_indicators }})</span>
                                     {% else %}
                                         <span class="badge badge-warning">Not Graded</span>
                                     {% endif %}

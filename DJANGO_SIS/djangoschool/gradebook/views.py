@@ -9852,7 +9852,7 @@ def student_dorm_indicator_grading(request, pk):
         raise Http404("This student is not in the selected academic year / level / dorm.")
 
     # rubrics with their indicators (2 queries total), only rubrics that have indicators
-    rubrics = Rubric.objects.order_by('type', 'index').prefetch_related(
+    rubrics = Rubric.objects.order_by('-type', 'index').prefetch_related(
         Prefetch('rubricindicator_set', queryset=RubricIndicator.objects.order_by('index', 'id'), to_attr='indicators'))
     rubrics = [r for r in rubrics if r.indicators]
 
@@ -9886,10 +9886,16 @@ def student_dorm_indicator_grading(request, pk):
     if behaviour:
         existing = dict(StudentDormDetailReport.objects.filter(dorm__student=student, dorm__behaviour=behaviour)
                         .values_list('rubric_indicator_id', 'scale'))
+    all_scales = []
     for rubric in rubrics:
         for ind in rubric.indicators:
             ind.existing_scale = str(existing.get(ind.id, ''))    # SCALE_CHOICES keys are strings
         rubric.n_scored = sum(1 for ind in rubric.indicators if ind.existing_scale)
+        # result = total of the saved scales / maximum score * 4 (same formula as dorm_indicator_count)
+        scales = [existing.get(ind.id, 0) for ind in rubric.indicators]
+        rubric.result = sum(scales) / (len(scales) * 4) * 4
+        all_scales += scales
+    total_result = sum(all_scales) / (len(all_scales) * 4) * 4 if all_scales else 0
 
     return render(request, 'partials/gradebook/dorm_indicator_grading.html', {
         'student': student,
@@ -9899,6 +9905,7 @@ def student_dorm_indicator_grading(request, pk):
         'dorm': dict(DORM_CHOICES).get(dorm, 'Boys & Girls'),
         'rubrics': rubrics,
         'scale_choices': SCALE_CHOICES,
+        'total_result': total_result,
     })
 
 
@@ -9906,8 +9913,31 @@ def student_dorm_indicator_grading(request, pk):
 @role_required('Dorm Mentor', 'Leaders')
 @require_POST
 def dorm_indicator_count(request, pk):
-    """HTMX: count the checked radios of one rubric (pk = Rubric id) and return its x/y badge. Saves nothing."""
-    indicator_ids = list(RubricIndicator.objects.filter(rubric_id=pk).values_list('id', flat=True))   # 1 small query
-    done = sum(1 for i in indicator_ids if request.POST.get(f'indicator_{i}'))
-    return render(request, 'partials/gradebook/dorm_indicator_partials/count_badge.html',
-                  {'rubric_id': pk, 'done': done, 'total': len(indicator_ids)})
+    """HTMX: from the radios currently picked (nothing is saved), return
+    - the x/y badge + result of one rubric (pk = Rubric id), swapped into #count-<pk>
+    - the overall result of all rubrics, swapped into #total-score (hx-swap-oob)"""
+    indicators = list(RubricIndicator.objects.values_list('id', 'rubric_id'))   # ALL indicators, 1 query
+
+    # picked scale of each indicator, 0 if not picked yet
+    scales = {}
+    for ind_id, _ in indicators:
+        value = request.POST.get(f'indicator_{ind_id}', '')
+        scales[ind_id] = int(value) if value.isdigit() else 0
+
+    # result = total of the picked scales / maximum score * 4   (maximum score = number of indicators * 4)
+    rubric_scales = [scales[ind_id] for ind_id, rubric_id in indicators if rubric_id == pk]
+    rubric_result = sum(rubric_scales) / (len(rubric_scales) * 4) * 4 if rubric_scales else 0
+    total_result = sum(scales.values()) / (len(scales) * 4) * 4 if scales else 0
+
+    html = render_to_string('partials/gradebook/dorm_indicator_partials/count_badge.html', {
+        'rubric_id': pk,
+        'done': sum(1 for s in rubric_scales if s),
+        'total': len(rubric_scales),
+        'result': rubric_result,
+    })
+    # a 2nd element in the same response: hx-swap-oob makes HTMX put it into #total-score as well
+    html += render_to_string('partials/gradebook/dorm_indicator_partials/total_badge.html', {
+        'result': total_result,
+        'oob': True,
+    })
+    return HttpResponse(html)

@@ -45,7 +45,7 @@
                         {{ rubric.get_type_display }}
                     </span>
                     <span class="font-semibold flex-1">{{ rubric.description|default:"" }}</span>
-                    {% include "partials/gradebook/dorm_indicator_partials/count_badge.html" with rubric_id=rubric.id done=rubric.n_scored total=rubric.indicators|length %}
+                    {% include "partials/gradebook/dorm_indicator_partials/count_badge.html" with rubric_id=rubric.id done=rubric.n_scored total=rubric.indicators|length result=rubric.result %}
                 </summary>
                 <div class="collapse-content">
                     <div class="table-responsive">
@@ -84,7 +84,10 @@
             {% endfor %}
         </div>
 
-        <div class="mt-6 flex gap-2">
+        <div class="mt-6 flex items-center gap-2">
+            {% comment %} {% if rubrics %}
+                {% include "partials/gradebook/dorm_indicator_partials/total_badge.html" with result=total_result %}
+            {% endif %} {% endcomment %}
             <a href="{% url 'dorm-indicator-entry' %}?step=1" class="btn-sm btn-error btn rounded-md legitRipple">Cancel</a>
             {% if rubrics %}
                 <button type="submit" class="btn btn-primary btn-sm">Save Grades</button>
