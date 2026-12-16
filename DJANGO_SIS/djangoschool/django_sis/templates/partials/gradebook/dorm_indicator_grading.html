@@ -7,7 +7,7 @@
     <!-- Student Information Header -->
     <div class="grid grid-cols-5 gap-4 mb-6 p-4 bg-base-200 rounded-lg">
         <div>
-            <p class="text-gray-600 text-sm"><strong>NIM:</strong></p>
+            <p class="text-gray-600 text-sm"><strong>NIS:</strong></p>
             <p class="text-lg font-semibold">{{ student.id_number|default:"-" }}</p>
         </div>
         <div>
@@ -84,7 +84,8 @@
             {% endfor %}
         </div>
 
-        <div class="mt-6 flex items-center gap-2">
+        {% comment %} <div class="mt-6 flex items-center gap-2"> {% endcomment %}
+        <div class="w-full z-20 border-t border-base-300 sticky bottom-0 bg-base-100 p-3 flex gap-2">
             {% comment %} {% if rubrics %}
                 {% include "partials/gradebook/dorm_indicator_partials/total_badge.html" with result=total_result %}
             {% endif %} {% endcomment %}

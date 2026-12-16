@@ -199,7 +199,16 @@ def set_rubric_desc(sender, instance, **kwargs):
 #     instance.grade = calc_letter_grade(instance.scale)
 def set_dorm_grade(sender, instance, **kwargs):
     # nilai asrama per indikator: grade SELALU diturunkan dari scale (1-4), bukan dari score 0-100
-    instance.grade = {4: 'A', 3: 'B', 2: 'C', 1: 'D'}.get(int(instance.scale), '')
+    # instance.grade = {4: 'A', 3: 'B', 2: 'C', 1: 'D'}.get(int(instance.scale), '')
+    percent = int(instance.score or 0) / len(SCALE_CHOICES)
+    if percent >= 0.875:
+        instance.grade = 'A'
+    elif percent >= 0.625:
+        instance.grade = 'B'
+    elif percent >= 0.375:
+        instance.grade = 'C'
+    else:
+        instance.grade = 'D'
 
 def set_dorm_desc(sender, instance, **kwargs):
     def render_template_text(grade):

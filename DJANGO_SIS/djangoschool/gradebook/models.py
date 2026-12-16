@@ -42,7 +42,7 @@ SCALE_CHOICES = [
     ("2", "Kadang-kadang"),
     ("3", "Sering"),
     ("4", "Selalu"),
-
+    # ("5", "Rajin Level Pro Max"),
 ]
 
 class Subject(models.Model):
@@ -310,6 +310,7 @@ class StudentDormDetailReport(models.Model):
     dorm = models.ForeignKey(StudentDormitoryReport, on_delete=models.CASCADE)
     rubric_indicator = models.ForeignKey(RubricIndicator, on_delete=models.CASCADE)
     scale = models.IntegerField(default=1, choices=SCALE_CHOICES)
+    score = models.IntegerField(default=0)
     grade = models.CharField(max_length=1, choices=GRADE_CHOICES)
     description = models.TextField(null=True, blank=True)
 

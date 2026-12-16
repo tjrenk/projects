@@ -9765,7 +9765,7 @@ class DormIndicatorEntryWizard(LoginRequiredMixin, SessionWizardView):
                 classmember__is_active=True,
                 classmember__kelas__academic_year=data0['academic_year'],
                 classmember__kelas__level=data0['level'],
-            )
+            ) 
             if data0.get('dorm'):   # no Dorm model yet: Boys dorm = male students, Girls dorm = female students
                 students = students.filter(registration_data__gender={'B': 'M', 'G': 'F'}[data0['dorm']])
             students = students.distinct().order_by('registration_data__first_name', 'registration_data__last_name')
@@ -9876,6 +9876,20 @@ def student_dorm_indicator_grading(request, pk):
                             student=student, behaviour=behaviour, rubric=rubric)
                     StudentDormDetailReport.objects.update_or_create(
                         dorm=parent, rubric_indicator=ind, defaults={'scale': int(scale)})
+
+                # score = the rubric's result, same formula as dorm_indicator_count:
+                # total of the saved scales / maximum score * number of scales  (maximum score = number of indicators * number of scales)
+                # stored on every indicator row of this rubric; .update() skips the signals, they only use scale anyway
+                if parent is not None:
+                    total_scales = len(SCALE_CHOICES)
+                    saved_scales = list(StudentDormDetailReport.objects.filter(dorm=parent).values_list('scale', flat=True))
+                    rubric_result = sum(saved_scales) / (len(rubric.indicators) * total_scales) * total_scales
+                    # StudentDormDetailReport.objects.filter(dorm=parent).update(score=round(rubric_result, 2))   # 2 decimals, like the DecimalField
+                    rubric_score = int(rubric_result + 0.5)    # round half up (Python's round() turns 2.5 into 2)
+                    # .save() one by one, not .update(): the signals set grade (from score) and description
+                    for row in StudentDormDetailReport.objects.filter(dorm=parent):
+                        row.score = rubric_score
+                        row.save()
             log_activity(request.user, student, 'change', f"Saved dormitory indicator scores for {level} / {period}")
 
         messages.success(request, f"Saved indicator scores for {student.registration_data.first_name}.")
@@ -9925,9 +9939,15 @@ def dorm_indicator_count(request, pk):
         scales[ind_id] = int(value) if value.isdigit() else 0
 
     # result = total of the picked scales / maximum score * 4   (maximum score = number of indicators * 4)
+    # rubric_scales = [scales[ind_id] for ind_id, rubric_id in indicators if rubric_id == pk]
+    # rubric_result = sum(rubric_scales) / (len(rubric_scales) * 4) * 4 if rubric_scales else 0
+    # total_result = sum(scales.values()) / (len(scales) * 4) * 4 if scales else 0
+    total_scales = len(SCALE_CHOICES)
+
+    print(total_scales)
     rubric_scales = [scales[ind_id] for ind_id, rubric_id in indicators if rubric_id == pk]
-    rubric_result = sum(rubric_scales) / (len(rubric_scales) * 4) * 4 if rubric_scales else 0
-    total_result = sum(scales.values()) / (len(scales) * 4) * 4 if scales else 0
+    rubric_result = sum(rubric_scales) / (len(rubric_scales) * total_scales) * total_scales if rubric_scales else 0
+    total_result = sum(scales.values()) / (len(scales) * total_scales) * total_scales if scales else 0
 
     html = render_to_string('partials/gradebook/dorm_indicator_partials/count_badge.html', {
         'rubric_id': pk,
