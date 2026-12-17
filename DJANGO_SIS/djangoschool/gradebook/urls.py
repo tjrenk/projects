@@ -100,6 +100,7 @@ urlpatterns = [
     path('dorm-indicator-entry/', views.DormIndicatorEntryWizard.as_view(), name='dorm-indicator-entry'),
     path('dorm-indicator-grading/<int:pk>', views.student_dorm_indicator_grading, name='student-dorm-indicator-grading'),
     path('dorm-indicator-count/<int:pk>', views.dorm_indicator_count, name='dorm-indicator-count'),
+    path('dorm-indicator-pdf/<int:pk>', views.dorm_indicator_pdf, name='dorm-indicator-pdf'),
 
     # BEHAVIOUR DESCRIPTION TEMPLATE
     path("behaviour-narration", views.BehaviourNarrationWizard.as_view(), name="behaviour-narr"),

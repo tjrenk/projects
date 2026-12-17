@@ -93,6 +93,9 @@
             {% if rubrics %}
                 <button type="submit" class="btn btn-primary btn-sm">Save Grades</button>
             {% endif %}
+            <a href="{% url 'dorm-indicator-pdf' behaviour.pk %}?student={{ student.pk }}"
+                   target="_blank" rel="noopener"
+                   class="btn-sm btn-secondary btn rounded-md legitRipple">Generate PDF</a>
         </div>
     </form>
 </div>

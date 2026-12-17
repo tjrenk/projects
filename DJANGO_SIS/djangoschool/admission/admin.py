@@ -148,12 +148,12 @@ class TeacherAdmin(admin.ModelAdmin):
 
 
 class ClassMemberForm(forms.ModelForm):
-    # class Meta:
-    #     model = ClassMember
-    #     fields = '__all__'
-    #     widgets = {
-    #         'student': forms.CheckboxSelectMultiple(attrs={'class': 'checkbox'}),
-    #     }
+    class Meta:
+        model = ClassMember
+        fields = '__all__'
+        widgets = {
+            'student': forms.CheckboxSelectMultiple(attrs={'class': 'checkbox'}),
+        }
 
 
     def __init__(self, *args, **kwargs):

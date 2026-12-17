@@ -310,9 +310,6 @@ class StudentDormDetailReport(models.Model):
     dorm = models.ForeignKey(StudentDormitoryReport, on_delete=models.CASCADE)
     rubric_indicator = models.ForeignKey(RubricIndicator, on_delete=models.CASCADE)
     scale = models.IntegerField(default=1, choices=SCALE_CHOICES)
-    score = models.IntegerField(default=0)
-    grade = models.CharField(max_length=1, choices=GRADE_CHOICES)
-    description = models.TextField(null=True, blank=True)
 
 class ReportcardPersonalDev(models.Model):
     reporcard = models.ForeignKey(StudentReportcard, on_delete=models.CASCADE)

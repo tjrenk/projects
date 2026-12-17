@@ -199,32 +199,27 @@ def set_rubric_desc(sender, instance, **kwargs):
 #     instance.grade = calc_letter_grade(instance.scale)
 def set_dorm_grade(sender, instance, **kwargs):
     # nilai asrama per indikator: grade SELALU diturunkan dari scale (1-4), bukan dari score 0-100
-    # instance.grade = {4: 'A', 3: 'B', 2: 'C', 1: 'D'}.get(int(instance.scale), '')
-    percent = int(instance.score or 0) / len(SCALE_CHOICES)
-    if percent >= 0.875:
-        instance.grade = 'A'
-    elif percent >= 0.625:
-        instance.grade = 'B'
-    elif percent >= 0.375:
-        instance.grade = 'C'
-    else:
-        instance.grade = 'D'
+    instance.grade = calc_letter_grade(instance.score)
 
 def set_dorm_desc(sender, instance, **kwargs):
     def render_template_text(grade):
         template_text = ReportcardRubricTemplate.objects.filter(
             lookup_grade=grade,
-            rubric=instance.rubric_indicator.rubric_id,
+            rubric=instance.rubric_id,
             type='D',
-            # academic_year__reportcarddormitory=instance.behaviour_id,     # the report card's year, joined in SQL (no extra query)
-            academic_year__reportcarddormitory__studentdormitoryreport=instance.dorm_id,  # the report card's year, joined in SQL (no extra query)
+            # if iterate by SDR (per rubric)
+            academic_year__reportcarddormitory=instance.behaviour_id,     # the report card's year, joined in SQL (no extra query)
+            # if iterate by SDDR (per rubric inst)
+            # academic_year__reportcarddormitory__studentdormitoryreport=instance.dorm_id,  # the report card's year, joined in SQL (no extra query)
         ).values_list('text', flat=True).first()
         if not template_text:
             return None
-        # student_name = f"{instance.student.registration_data.first_name} {instance.student.registration_data.last_name}"
-        # return template_text.replace("[Nama Siswa]", student_name)
-        reg = instance.dorm.student.registration_data
-        return template_text.replace("[Nama Siswa]", f"{reg.first_name} {reg.last_name}")
+        # if iterate by SDR (per rubric)
+        student_name = f"{instance.student.registration_data.first_name} {instance.student.registration_data.last_name}"
+        return template_text.replace("[Nama Siswa]", student_name)
+        # if iterate by SDDR (per rubric inst)
+        # reg = instance.dorm.student.registration_data
+        # return template_text.replace("[Nama Siswa]", f"{reg.first_name} {reg.last_name}")
 
     old = sender.objects.filter(pk=instance.pk).only('description', 'grade').first() if instance.pk else None
 
@@ -377,17 +372,17 @@ post_save.connect(set_rubric_desc, StudentBehaviourReport)
 # pre_save.connect(set_rubric_grade, StudentDormitoryReport)
 # post_save.connect(set_rubric_grade, StudentDormitoryReport)
 
-# pre_save.connect(set_dorm_grade, StudentDormitoryReport)
-# post_save.connect(set_dorm_grade, StudentDormitoryReport)
+pre_save.connect(set_dorm_grade, StudentDormitoryReport)
+post_save.connect(set_dorm_grade, StudentDormitoryReport)
 
-# pre_save.connect(set_dorm_desc, StudentDormitoryReport)
-# post_save.connect(set_dorm_desc, StudentDormitoryReport)
+pre_save.connect(set_dorm_desc, StudentDormitoryReport)
+post_save.connect(set_dorm_desc, StudentDormitoryReport)
 
-pre_save.connect(set_dorm_grade, StudentDormDetailReport)
-post_save.connect(set_dorm_grade, StudentDormDetailReport)
+# pre_save.connect(set_dorm_grade, StudentDormDetailReport)
+# post_save.connect(set_dorm_grade, StudentDormDetailReport)
 
-pre_save.connect(set_dorm_desc, StudentDormDetailReport)
-post_save.connect(set_dorm_desc, StudentDormDetailReport)
+# pre_save.connect(set_dorm_desc, StudentDormDetailReport)
+# post_save.connect(set_dorm_desc, StudentDormDetailReport)
 
 pre_save.connect(set_final_narr_desc, ReportcardGrade)
 post_save.connect(set_final_narr_desc, ReportcardGrade)
