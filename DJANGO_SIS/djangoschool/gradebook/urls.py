@@ -96,11 +96,24 @@ urlpatterns = [
     path('dorm-rubric-pdf/<int:pk>', views.dorm_pdf, name='dorm-rubric-pdf'),
     path("dorm/<int:pk>/set-print-date/", views.set_print_dorm_date, name="set-print-dorm-date"),
 
-    # DORMITORY RUBRIC INDICATOR ENTRY
+    # DORMITORY RUBRIC INDICATOR GRADING ENTRY
     path('dorm-indicator-entry/', views.DormIndicatorEntryWizard.as_view(), name='dorm-indicator-entry'),
     path('dorm-indicator-grading/<int:pk>', views.student_dorm_indicator_grading, name='student-dorm-indicator-grading'),
     path('dorm-indicator-count/<int:pk>', views.dorm_indicator_count, name='dorm-indicator-count'),
     path('dorm-indicator-pdf/<int:pk>', views.dorm_indicator_pdf, name='dorm-indicator-pdf'),
+    path("dorm-indicator/<int:pk>/set-print-date/", views.set_print_dorm_ind_date, name="set-print-dorm-ind-date"),
+    
+    # RUBRIC INDICATOR RECORD CRUD
+    path('rubric-indicator-create/', views.rubric_indicator_create, name='rubric-indicator-create'),
+    path('rubric-indicator-table/', views.rubric_indicator_table, name='rubric-indicator-table'),
+    path('rubric-indicator-del/<int:pk>', views.rubric_indicator_del, name='rubric-indicator-del'),
+    path('rubric-indicator-edit/<int:pk>', views.rubric_indicator_edit, name='rubric-indicator-edit'),
+    
+    # ACADEMIC RUBRIC INDICATOR GRADING ENTRY (unfinished; requires schema change)
+    path('rubric-indicator-entry/', views.BehavIndicatorEntryWizard.as_view(), name='rubric-indicator-entry'),
+    path('rubric-indicator-grading/<int:pk>', views.student_behav_indicator_grading, name='student-rubric-indicator-grading'),
+    path('rubric-indicator-count/<int:pk>', views.behav_indicator_count, name='rubric-indicator-count'),
+    path('rubric-indicator-pdf/<int:pk>', views.behav_indicator_pdf, name='rubric-indicator-pdf'),
 
     # BEHAVIOUR DESCRIPTION TEMPLATE
     path("behaviour-narration", views.BehaviourNarrationWizard.as_view(), name="behaviour-narr"),

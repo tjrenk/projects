@@ -1,0 +1,131 @@
+{% extends "base_gradebook.html" %}
+{% load gradebook_tags %}
+
+{% block content %}
+<div class="flex-1 card card-compact bg-base-100 shadow-md p-4 mb-4">
+
+<div class="navbar">
+    <div class="navbar-start"></div>
+    <div class="navbar-center">
+        <h1 style="font-size: 30px">Rubric Indicators</h1>
+    </div>
+    <div class="navbar-end">
+        <a href="{% url 'rubric-indicator-create' %}" class="btn btn-sm btn-primary rounded-md legitRipple">Add indicators</a>
+    </div>
+</div>
+
+<div class="flex" id="grade-table-container">
+<div class="card-body px-3 py-1 w-full">
+    <div class="overflow-auto max-h-[60vh]">
+        <table class="table table-sm table-hover table-pin-rows border border-base-200 table-auto">
+            <thead>
+                <tr>
+                    {% sortable_header 'type' 'Type' sort_by sort_dir %}
+                    {% sortable_header 'rubric' 'Rubric' sort_by sort_dir %}
+                    {% sortable_header 'index' '#' sort_by sort_dir %}
+                    {% sortable_header 'indicator' 'Indicator' sort_by sort_dir %}
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ind in pnation_indc %}
+                <tr class="hover:bg-base-200" onclick="window.location.href='{% url 'rubric-indicator-edit' ind.id %}'" style="cursor: pointer;">
+                    <td>
+                        <span class="badge {% if ind.type == 'D' %}badge-warning{% else %}badge-info{% endif %}">
+                            {{ ind.get_type_display }}
+                        </span>
+                    </td>
+                    <td>{{ ind.rubric.description|default:"-" }}</td>
+                    <td>{{ ind.index }}</td>
+                    <td><strong>{{ ind.indicator_text }}</strong></td>
+                    <td class="flex-1">
+    <a href="{% url 'rubric-indicator-del' ind.id %}"
+       title="Delete"
+       class="flex-1 smol smol-btn group">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"
+             fill="#ad0123"
+             class="flex-1 bi bi-trash transition-colors group-hover:fill-red-700"
+             viewBox="0 0 16 16">
+            <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/>
+            <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z" />
+        </svg>
+    </a>
+</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-center py-6">No records match these filters.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="flex justify-center mt-4">
+        <div class="join">
+            {% if pnation_indc.has_previous %}
+            <a class="join-item btn btn-sm"
+               hx-get="{% querystring page=1 %}" hx-target="#grade-table-container"
+               hx-select="#grade-table-container" hx-swap="outerHTML" hx-push-url="true">&laquo;&laquo;</a>
+            <a class="join-item btn btn-sm"
+               hx-get="{% querystring page=pnation_indc.previous_page_number %}" hx-target="#grade-table-container"
+               hx-select="#grade-table-container" hx-swap="outerHTML" hx-push-url="true">&laquo;</a>
+            {% endif %}
+
+            {% for num in pnation_indc.paginator.page_range %}
+                {% if pnation_indc.number == num %}
+                <button class="join-item btn btn-sm btn-active">{{ num }}</button>
+                {% elif num > pnation_indc.number|add:"-3" and num < pnation_indc.number|add:"3" %}
+                <a class="join-item btn btn-sm"
+                   hx-get="{% querystring page=num %}" hx-target="#grade-table-container"
+                   hx-select="#grade-table-container" hx-swap="outerHTML" hx-push-url="true">{{ num }}</a>
+                {% endif %}
+            {% endfor %}
+
+            {% if pnation_indc.has_next %}
+            <a class="join-item btn btn-sm"
+               hx-get="{% querystring page=pnation_indc.next_page_number %}" hx-target="#grade-table-container"
+               hx-select="#grade-table-container" hx-swap="outerHTML" hx-push-url="true">&raquo;</a>
+            <a class="join-item btn btn-sm"
+               hx-get="{% querystring page=pnation_indc.paginator.num_pages %}" hx-target="#grade-table-container"
+               hx-select="#grade-table-container" hx-swap="outerHTML" hx-push-url="true">&raquo;&raquo;</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="mt-3 lg:ms-2 card-bordered z-10 h-full">
+    <div class="card-body p-3 bg-base-100 w-80 h-full">
+        <form method="GET" action="{% url 'rubric-indicator-table' %}">
+            <input type="hidden" name="sort" value="{{ sort_by }}">
+            <input type="hidden" name="dir" value="{{ sort_dir }}">
+
+            <div class="form-control flex flex-row items-center rounded-sm border border-base-content/20 ps-3 w-full mb-3">
+                <label class="flex items-center"><i class="fa fa-search text-gray-400"></i></label>
+                <input type="text" name="q" value="{{ search_query }}" placeholder="Search indicator or rubric"
+                       class="input w-full border-0 focus:outline-0 input-sm" />
+            </div>
+
+            {% for filter in extra_filters %}
+            <div class="form-control mb-2" id="filter-{{ filter.param }}">
+                <label class="label"><span class="label-text font-bold">{{ filter.label }}</span></label>
+                <select name="{{ filter.param }}" class="select select-bordered select-sm">
+                    <option value="">All {{ filter.label }}</option>
+                    {% for opt in filter.options %}
+                    <option value="{{ opt.id }}" {% if opt.id|stringformat:"s" == filter.selected %}selected{% endif %}>
+                        {{ opt.label }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endfor %}
+
+            <div class="form-control mt-4 flex flex-col gap-2">
+                <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+                <a href="{% url 'rubric-indicator-table' %}" class="btn btn-sm btn-ghost">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+</div>
+
+</div>
+{% endblock %}

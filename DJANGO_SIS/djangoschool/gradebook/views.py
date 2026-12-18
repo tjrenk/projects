@@ -9865,8 +9865,6 @@ def student_dorm_indicator_grading(request, pk):
             if behaviour is None:
                 behaviour = ReportcardDormitory.objects.create(
                     academic_year=academic_year, period=period, level=level, is_mid=False)
-            else:
-                messages.warning(request, f"Please remember you still have not filled in all indicator scores for {student.registration_data.first_name}.")
             for rubric in rubrics:
                 parent = None
                 for ind in rubric.indicators:
@@ -9959,6 +9957,14 @@ def dorm_indicator_count(request, pk):
     })
     return HttpResponse(html)
     
+@login_required
+def set_print_dorm_ind_date(request, pk):
+    return render(request, "partials/gradebook/print_date_modal.html", {
+        "form": RPCPrintDate(initial={"date": timezone.localdate()}),
+        "print_url": reverse("dorm-indicator-pdf", args=[pk]),  # ← check your real URL name
+        "student_id": request.GET.get("student"),
+    })
+    
 
 @login_required
 @role_required('Dorm Mentor', 'Leaders')
@@ -9990,6 +9996,589 @@ def dorm_indicator_pdf(request, pk):
     student_class = ClassMember.objects.filter(
         student=student, is_active=True
     ).select_related('kelas').first()
+    
+    form = RPCPrintDate(request.GET)
+    set_date = form.cleaned_data["date"] if form.is_valid() else timezone.localdate()
+    signing_date = f"{set_date.day} {INDONESIAN_MONTHS[set_date.month]} {set_date.year}"
+    
+
+    # ubah header cuma buat laporan asrama
+    # INI MASIH BLM FIX YA, LOKASI ASRAMA BELUM DIIMPLEMEN, INI PLACEHOLDER DOANG
+    custom = {'school': "ASRAMA SMAK EKUMENE",
+              'address': "Putra - Jl. Gading Mas Raya A8 No 11, Kelapa Gading Timur, Jakarta Utara; Klp. Cengkir Bar. X Blok FR2 No.3 RT.2/RW.13, Klp. Gading Tim., Kec. Klp. Gading, Jkt Utara, Daerah Khusus Ibukota Jakarta 14240<br/>Putri - Gading Kirana Barat VII Blok CS No.16, RT.014/RW.008, Jakarta Utara 14240",
+              'npsn': None,
+              'styles': {
+                  'addr': {'spaceAfter': 0.5},
+              }}
+
+    user = request.user
+    date = datetime.now().strftime("%d %B %Y, %H:%M")
+
+    headmaster = HeadMaster.objects.first()
+    homeroom_teacher = student_class.kelas.teacher if student_class else None
+
+
+    buf = io.BytesIO()
+    F4 = (21.0 * cm, 33.0 * cm)
+    # HEADER_GAP = 0.5 * cm
+    page_width, page_height = F4
+    header_height = get_pdf_header_height(page_width)
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=F4,
+        topMargin=header_height + 0.5*cm,
+        # bottomMargin=2*cm,
+        # leftMargin=2.3*cm,
+        # rightMargin=2.3*cm,
+    )
+
+    styles, table_style, reportc_table_style = get_pdf_styles()
+
+    flowables = [Spacer(1, 0.0*cm)]
+
+    flowables.append(Paragraph("LAPORAN PENILAIAN SIKAP ASRAMA", styles['title']))
+    # flowables.append(Paragraph(
+    #     f"{student.registration_data.first_name} {student.registration_data.last_name} — {behaviour.academic_year} / {behaviour.period.period_name} — {behaviour.level}",
+    #     styles['subtitle']
+    # ))
+    if not behaviour.period.period_name:
+        term_label = "-"
+    elif "Semester 1" in (behaviour.period.period_name or ""):
+        term_label = "1<sup rise='2.5' size='7.5'>ST</sup> MID-SEMESTER REPORT CARD" if behaviour.is_mid else "1<sup rise='2.5' size='7.5'>ST</sup> SEMESTER REPORT CARD"
+    elif "Semester 2" in (behaviour.period.period_name or ""):
+        term_label = "2<sup rise='2.5' size='7.5'>ND</sup> MID-SEMESTER REPORT CARD" if behaviour.is_mid else "2<sup rise='2.5' size='7.5'>ND</sup> SEMESTER REPORT CARD"
+    else:
+        term_label = behaviour.period.period_name
+    sub_title_text = "1<sup rise='2.5' size='7.5'>ST</sup> MID-SEMESTER REPORT CARD" if behaviour.is_mid else "LAST TERM REPORT CARD"
+    flowables.append(Paragraph(term_label, styles['title2']))
+    flowables.append(Spacer(1, 0.2*cm))
+
+    acayear = int(behaviour.academic_year.year)
+
+    # kalo ada teks ditukar dengan karakter kosong (jadi nanti yg keisi cuma '1' atau '2')
+    period_number = ''.join(filter(str.isdigit, behaviour.period.period_name)) or behaviour.period.period_name
+
+    # isian kata2 untuk header; disetor dalam sebuah array
+    DORM_LOC = {
+        'F': ["Gading Kirana Barat VII Blok CS No.16, RT.014/RW.008, Jakarta Utara 14240"],
+        # 'M': ["• Jl. Gading Mas Raya A8 No 11, Kelapa Gading Timur, Jakarta Utara. <br/>• Klp. Cengkir Bar. X Blok FR2 No.3 RT.2/RW.13, Klp. Gading Tim., Kec. Klp. Gading, Jkt Utara, Daerah Khusus Ibukota Jakarta 14240"]
+        'M': [
+            "Jl. Gading Mas Raya A8 No 11, Kelapa Gading Timur, Jakarta Utara.", "Klp. Cengkir Bar. X Blok FR2 No.3 RT.2/RW.13, Kelapa Gading Timur, Jakarta Utara"]
+    }
+    location = DORM_LOC.get(student.registration_data.gender, DORM_LOC['M'])
+
+    loc_style = ParagraphStyle(
+        'LocCell', fontName='arial-narrow', fontSize=9, leading=13.5,
+        alignment=TA_LEFT,  # or TA_CENTER, to match what you had
+    )
+    # loc_html = "<br/>".join(
+    #     f"<font name='arial-narrow-bold'>Koordinator {i}</font>: {name}"
+    #     for i, name in enumerate(staff['coordinators'], 1)
+    # )
+    location_items = [Paragraph(line, loc_style, bulletText='•') for line in location]
+
+    loc_plain = ParagraphStyle('LocPlain', parent=loc_style, leftIndent=0)
+
+    if len(location) > 1:
+        location_items = [Paragraph(line, loc_style, bulletText='•') for line in location]
+    else:
+        location_items = [Paragraph(location[0], loc_plain)]
+
+    meta_data = [
+        ['', 'Nama', ':', f"{student.registration_data.first_name or ''} {student.registration_data.middle_name or ''} {student.registration_data.last_name or ''}".strip(),
+         'Kelas', ':', str(student_class.kelas.short_name) if student_class else '-'],
+        ['', 'NIS', ':', student.id_number or '-',
+         'Semester', ':', period_number],
+        ['', 'NISN', ':', student.nisn or '-',
+         'Tahun Ajaran', ':', f"{acayear}/{acayear + 1}"],
+        # [',', 'Asrama', ':', Paragraph("<br/>".join(location), loc_style),
+        #  '', '', '', ''],
+        ['', 'Asrama', ':', location_items, '', '', ''],
+    ]
+    # ORIGINAL VALUES IN CASE SOMETHING GOES WRONG
+    # meta_table = Table(meta_data, colWidths=[1.8 * cm, 0.4 * cm, 6.3 * cm, 2.3 * cm, 0.4 * cm, 5.8 * cm])
+
+    # isian array itu dimasukkin ke dlm tabel, sama konfigurasi jarak kiri-kanan antar kolom)
+    meta_table = Table(meta_data, colWidths=[0.5 * cm, 2.6 * cm, 0.4 * cm, 11.1 * cm, 2.3 * cm, 0.4 * cm, 2.1 * cm, 0.0 * cm, 5.0 * cm], rowHeights=[0.53 * cm, 0.53 * cm, 0.6 * cm, None])
+
+    # styling tabel
+    meta_table.setStyle(TableStyle([
+        ('BOX', (0, 0), (-1, -1), 1, colors.black),
+        ('FONTNAME', (0, 0), (-1, -1), 'arial-narrow'),
+        # ('FONTNAME', (3, 0), (3, -1), 'arial-narrow'),
+        ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('TOPPADDING', (0, 0), (-1, -1), 1.7),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
+        ('SPAN', (3, 3), (6, 3)),
+    ]))
+
+    # append / catat ke flowables (kertas)
+    flowables.append(meta_table)
+    flowables.append(Spacer(0, 0.0 * cm))
+
+    RUBRIC_TYPE_PDF_LABELS = {
+        "Spiritual": "A. SIKAP SPIRITUAL DAN KARAKTER",
+        "Social": "B. SIKAP SOSIAL",
+    }
+    
+    RUBRIC_TYPE_HEADER_LABELS = {
+        "Spiritual": "Sikap Spiritual",
+        "Social": "Sikap Sosial"
+    }
+
+    RUBRIC_TYPE_ORDER = ["Spiritual", "Social"]
+
+    grouped = {}
+    for report in reports:
+        grouped.setdefault(report.rubric.type, []).append(report)
+
+    for rubric_key in RUBRIC_TYPE_ORDER:
+        rows = grouped.get(rubric_key)
+        if not rows:
+            continue
+        # pdf_label = RUBRIC_TYPE_PDF_LABELS.get(rubric_key, rubric_key)
+        pdf_label = RUBRIC_TYPE_PDF_LABELS.get(rubric_key, rubric_key)
+        pdf_label_content = [
+            [f"{pdf_label}"]
+        ]
+        pdf_header = RUBRIC_TYPE_HEADER_LABELS.get(rubric_key, rubric_key)
+        # pdf_header_content = [
+        #     [f"{pdf_header}"]
+        # ]
+        label_table = Table(pdf_label_content, colWidths=[19.8 * cm])
+        # flowables.append(Paragraph(pdf_label, styles['group']))
+        label_table.setStyle(TableStyle([
+            ('FONTNAME', (0, 0), (-1, -1), 'arial-narrow-bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 10),
+        ]))
+        flowables.append(label_table)
+        flowables.append(Spacer(0, 0.0 * cm))
+
+        indikator_style = ParagraphStyle(
+            'IndikatorStyle', parent=styles['content'], fontSize=8,
+        )
+
+        grade_style = ParagraphStyle(
+            'GradeStyle', parent=styles['content'], fontSize=8.3, alignment=TA_CENTER
+        )
+        
+        checkmark = ParagraphStyle(
+            'CheckStyle', fontName='Helvetica', fontSize=8, alignment=TA_CENTER,
+        )
+
+        scale_keys = [key for key, _ in SCALE_CHOICES]     # ['1', '2', '3', '4']
+        n_scales = len(scale_keys)
+        # tick = "<font name='ZapfDingbats'>4</font>"        # ✔ (ZapfDingbats is built into ReportLab; Arial Narrow has no tick glyph)
+        tick = "✔"
+
+        table_data = [['No', pdf_header, 'Indikator'] + scale_keys]
+        rubric_spans = []   # (first_row, last_row) of each rubric, to merge No + Rubrik downwards
+        total_rows = []     # row index of each Total row
+
+        for no, r in enumerate(rows, 1):
+            first = len(table_data)                        # row of this rubric's first indicator
+            total = 0
+            for ind in r.rubric.indicators:
+                scale = saved_scales.get((r.id, ind.id))   # None = not scored yet
+                total += scale or 0
+                table_data.append(
+                    ['', '', Paragraph(ind.indicator_text or '-', indikator_style)]
+                    + [Paragraph(tick, checkmark) if str(scale) == key else '' for key in scale_keys]
+                )
+            if len(table_data) == first:                   # rubric without indicators: 1 empty row
+                table_data.append(['', '', '-'] + [''] * n_scales)
+
+            # No + Rubrik go in the first row only; SPAN stretches them down over the indicator rows
+            table_data[first][0] = str(no)
+            table_data[first][1] = Paragraph(r.rubric.description or '-', indikator_style)
+            rubric_spans.append((first, len(table_data) - 1))
+
+            # Total row: sum of the scales / maximum (number of indicators * number of scales)
+            max_total = len(r.rubric.indicators) * n_scales
+            table_data.append(['', '', 'Total Skor', f"{r.score} ({r.grade})"] + [''] * (n_scales - 1))
+            total_rows.append(len(table_data) - 1)
+
+        style = [
+            ('FONTNAME', (0, 0), (-1, -1), 'arial-narrow'),
+            ('FONTSIZE', (0, 0), (-1, -1), 9),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
+            ('BOX', (0, 0), (-1, -1), 1, colors.black),
+            ('TOPPADDING', (0, 0), (-1, -1), 1.5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 1.5),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('ALIGN', (0, 0), (-1, 0), 'CENTER'),          # header row
+            ('ALIGN', (0, 1), (0, -1), 'CENTER'),          # No column
+            ('ALIGN', (3, 1), (-1, -1), 'CENTER'),         # scale columns + total
+        ]
+        for first, last in rubric_spans:
+            style += [('SPAN', (0, first), (0, last)),     # No
+                      ('SPAN', (1, first), (1, last))]     # Rubrik
+        for row in total_rows:
+            style += [('SPAN', (3, row), (-1, row)),       # total value across the scale columns
+                      ('FONTNAME', (2, row), (-1, row), 'arial-narrow-bold')]
+
+        # 0.8 + 5.0 + 9.6 + 4 * 1.0 = 19.4 cm, same width as the old table
+        table = Table(table_data, colWidths=[0.8 * cm, 5.0 * cm, 9.6 * cm] + [1.0 * cm] * n_scales, repeatRows=1)
+        table.setStyle(TableStyle(style))
+        flowables.append(table)
+        flowables.append(Spacer(1, 0.2*cm))
+
+    # flowables.append(Paragraph(f"Printed by {user} on {date}", styles['footer']))
+
+    page_decorator = partial(get_pdf_page_decorations, user=user, date=date)
+
+    # Signatures
+    DORM_STAFF = {
+        'F': {'coordinators': ["Keren Hapukh Keziah Cakrawati, M.Pd.", "Iis Dayanti, S.Pd.", "Angel Gabriela Jenesa, S.Pd.", "Raden Sani Lai’a", "Justiani Siriparang"],
+              'mentor': "Dr. Lidya Yulianti, M.Th., M.Si."},
+        'M': {'coordinators': ["Yunusman Hulu, S.Pd.", "Darman Syah Putra Zendrato. S.Pd.", "Willy Christian Pratama, S.Pd."],
+              'mentor': "Dr. Lidya Yulianti, M.Th., M.Si."},
+    }
+    SIGN_SPACE = 50
+
+    staff = DORM_STAFF.get(student.registration_data.gender, DORM_STAFF['M'])
+
+    sig_style = ParagraphStyle(
+        'SigCell', fontName='arial-narrow', fontSize=9, leading=10,
+        alignment=TA_LEFT,  # or TA_CENTER, to match what you had
+    )
+    coord_html = "<br/>".join(
+        f"<font name='arial-narrow-bold'>Koordinator {i}</font>: {name}"
+        for i, name in enumerate(staff['coordinators'], 1)
+    )
+
+    sig_data = [
+        ['', 'Mengetahui', f"Jakarta, {signing_date}"],
+        ['Koordinator Asrama', 'Kepala Sekolah', 'Kepala Asrama,'],
+        [Paragraph(coord_html, sig_style), '', ''],
+        ['', headmaster.full_name if headmaster else '-', staff['mentor']],
+    ]
+    sig_table = Table(sig_data, colWidths=[7 * cm, 4 * cm, 8 * cm],
+                      rowHeights=[16, 14, SIGN_SPACE, 30])
+    sig_table.setStyle(TableStyle([
+        ('VALIGN', (0, 2), (0, 2), 'TOP'),
+        ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ('TOPPADDING', (0, 0), (-1, -1), 1),
+        ('TOPPADDING', (0, -1), (-1, -1), 1),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('ALIGN', (0, 0), (0, -1), 'LEFT'),
+        ('FONTNAME', (0, 0), (-1, -1), 'arial-narrow'),
+        ('FONTNAME', (-1, -1), (-1, -1), 'arial-narrow-bold'),
+        ('FONTNAME', (1, -1), (1, -1), 'arial-narrow-bold')
+    ]))
+    # flowables.append(sig_table)
+    # flowables.append(Spacer(1, 0.3*cm))
+    center_style = ParagraphStyle(
+        'CenterText', fontSize=9, fontName='arial-narrow',
+        alignment=TA_CENTER,
+    )
+    # flowables.append(Paragraph("Mengetahui,", center_style))
+    flowables.append(Spacer(1, 0.1 * cm))
+    headmaster_sig_data = [
+        ['Kepala Sekolah'],
+        [''],
+        # ['_________________________'],
+        [f"{headmaster.full_name if headmaster else '-'}"]
+    ]
+    headmaster_sig_table = Table(headmaster_sig_data, colWidths=[9*cm], rowHeights=[16, 23, 30])
+    headmaster_sig_table.hAlign = 'CENTER'
+    headmaster_sig_table.setStyle(TableStyle([
+        ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ('TOPPADDING', (0, 0), (-1, -1), 1),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('FONTNAME', (0, 0), (-1, -1), 'arial-narrow'),
+        ('FONTNAME', (-1, -1), (-1, -1), 'arial-narrow-bold')
+    ]))
+
+    # semua dikumpulin jadi 1 block
+    signature_block = [
+        sig_table,
+        Spacer(1, 0.01 * cm),
+        # Paragraph("Mengetahui,", center_style),
+        # Spacer(1, 0.01 * cm),
+        # headmaster_sig_table,
+    ]
+    flowables.append(KeepTogether(signature_block))
+
+    doc.header_overrides = custom
+    doc.build(flowables, onFirstPage=page_decorator, onLaterPages=page_decorator, canvasmaker=NumberedCanvas)
+    # doc.build(flowables, onFirstPage=get_pdf_header, onLaterPages=get_pdf_header)
+    buf.seek(0)
+
+    filename = f"dorm_{student.id_number if student else behaviour.pk}_{behaviour.level}_{behaviour.period.period_name}.pdf"
+    return FileResponse(buf, as_attachment=False, filename=filename)
+    
+@method_decorator(role_required('Teachers', 'Leaders'), name='dispatch')
+class BehavIndicatorEntryWizard(LoginRequiredMixin, SessionWizardView):
+    template_name = "partials/gradebook/dorm_indicator_entry.html"
+
+    form_list = [
+        ("0", AcademicBehaviourRubricIndicatorSearch),
+        ("1", StudentListFormSet),
+    ]
+
+    def get(self, request, *args, **kwargs):
+        """?step=1 (coming back from the grading page) keeps the stored selection, anything else starts fresh."""
+        goto_step = request.GET.get('step')
+        if goto_step in self.steps.all and self.get_cleaned_data_for_step('0'):
+            self.storage.current_step = goto_step
+            return self.render(self.get_form())     # unbound form, so the graded badges are recalculated
+
+        self.storage.reset()
+        self.storage.current_step = self.steps.first
+        return self.render(self.get_form())
+
+    def get_form_initial(self, step):
+        initial = super().get_form_initial(step)
+
+        if step == '1':
+            data0 = self.get_cleaned_data_for_step('0')
+            if not data0:
+                return initial
+
+            # students of that year / level (all classmember__ filters in ONE filter() -> same class row)
+            students = Student.objects.filter(
+                is_active=True,
+                classmember__is_active=True,
+                classmember__kelas__academic_year=data0['academic_year'],
+                classmember__kelas__level=data0['level'],
+            ) 
+            if data0.get('kelas'):   # only the students of the selected (homeroom) class
+                students = students.filter(classmember__kelas=data0['kelas'], classmember__is_active=True)
+            students = students.distinct().order_by('registration_data__first_name', 'registration_data__last_name')
+
+            # how many indicators each student already has a scale for in this year / period / level
+            n_indicators = RubricIndicator.objects.count()
+            n_scored = dict(
+                StudentDormDetailReport.objects.filter(
+                    dorm__behaviour__academic_year=data0['academic_year'],
+                    dorm__behaviour__period=data0['period'],
+                    dorm__behaviour__level=data0['level'],
+                    dorm__behaviour__is_mid=False,
+                ).values('dorm__student_id')
+                .annotate(n=Count('rubric_indicator', distinct=True))
+                .values_list('dorm__student_id', 'n')
+            )
+
+            initial_list = []
+            for student in students:
+                done = n_scored.get(student.id, 0)
+                initial_list.append({
+                    'student': student.id,
+                    'is_graded': n_indicators > 0 and done >= n_indicators,
+                    'n_scored': done,
+                    'n_indicators': n_indicators,
+                    'is_active': True,
+                })
+            return initial_list
+
+        return initial
+
+    def get_form_kwargs(self, step=None):
+        kwargs = super().get_form_kwargs(step)
+        if step == '0':
+            kwargs['user'] = self.request.user
+        if step == '1':
+            initial = self.get_form_initial(step)
+            kwargs['form_kwargs_list'] = [{'form_index': i} for i in range(len(initial))]
+        return kwargs
+
+    def get_context_data(self, form, **kwargs):
+        context = super().get_context_data(form=form, **kwargs)
+        data0 = self.get_cleaned_data_for_step('0')
+        if self.steps.current == '1' and data0:
+            context.update({
+                'selected_academic_year': data0['academic_year'],
+                'selected_period': data0['period'],
+                'selected_level': data0['level'],
+                'selected_kelas': data0['kelas'],
+            })
+        return context
+
+    def done(self, form_list, **kwargs):
+        # the scores are saved per student by student_dorm_indicator_grading, nothing left to save here
+        messages.success(self.request, "Dormitory indicator grading has been finalized!")
+        return redirect('dorm-indicator-entry')
+
+
+@login_required
+@role_required('Dorm Mentor', 'Leaders')
+def student_behav_indicator_grading(request, pk):
+    student = get_object_or_404(Student.objects.select_related('registration_data'), pk=pk)
+
+    # NAMA KEY HARUS SAMA: class DormIndicatorEntryWizard -> key wizard_dorm_indicator_entry_wizard
+    wizard_data = request.session.get('wizard_dorm_indicator_entry_wizard', {})
+    step_data = wizard_data.get('step_data', {}).get('0', {})
+
+    def get_id(field):     # session stores values as lists: {'0-level': ['3']}
+        val = step_data.get(f'0-{field}')
+        return val[0] if isinstance(val, list) and val else val
+
+    academic_year = AcademicYear.objects.filter(pk=get_id('academic_year')).first()
+    period = LearningPeriod.objects.filter(pk=get_id('period')).first()
+    level = GradeLevel.objects.filter(pk=get_id('level')).first()
+    if not (academic_year and period and level):
+        messages.warning(request, "Please choose the academic year, period and level first.")
+        return redirect('dorm-indicator-entry')
+
+    # the student must be in the selection (stops grading other students by editing the URL)
+    dorm = get_id('dorm')
+    in_selection = ClassMember.objects.filter(
+        student=student, is_active=True,
+        kelas__academic_year=academic_year, kelas__level=level,
+    ).exists()
+    if not in_selection or (dorm and student.registration_data.gender != {'B': 'M', 'G': 'F'}[dorm]):
+        raise Http404("This student is not in the selected academic year / level / dorm.")
+
+    # rubrics with their indicators (2 queries total), only rubrics that have indicators
+    rubrics = Rubric.objects.order_by('-type', 'index').prefetch_related(
+        Prefetch('rubricindicator_set', queryset=RubricIndicator.objects.order_by('index', 'id'), to_attr='indicators'))
+    rubrics = [r for r in rubrics if r.indicators]
+
+    # filter, not get_or_create: an empty container would show up in dorm_narr_table
+    behaviour = ReportcardDormitory.objects.filter(
+        academic_year=academic_year, period=period, level=level, is_mid=False).first()
+
+    if request.method == 'POST':
+        with transaction.atomic():
+            if behaviour is None:
+                behaviour = ReportcardDormitory.objects.create(
+                    academic_year=academic_year, period=period, level=level, is_mid=False)
+            for rubric in rubrics:
+                parent = None
+                for ind in rubric.indicators:
+                    scale = request.POST.get(f'indicator_{ind.id}')
+                    if scale not in dict(SCALE_CHOICES):    # skipped / invalid radio
+                        continue
+                    if parent is None:   # the rubric's StudentDormitoryReport, created on its first scored indicator
+                        parent, _ = StudentDormitoryReport.objects.get_or_create(
+                            student=student, behaviour=behaviour, rubric=rubric)
+                    StudentDormDetailReport.objects.update_or_create(
+                        dorm=parent, rubric_indicator=ind, defaults={'scale': int(scale)})
+
+                # saving
+                if parent is not None:
+                    total_scales = len(SCALE_CHOICES)
+                    saved_scales = StudentDormDetailReport.objects.filter(dorm=parent).values_list('scale', flat=True)
+                    rubric_result = sum(saved_scales) / (len(rubric.indicators) * total_scales) * 100
+                    parent.score = int(rubric_result + 0.5)    # round half up (Python's round() turns 2.5 into 2)
+                    parent.save()
+            log_activity(request.user, student, 'change', f"Saved dormitory indicator scores for {level} / {period}")
+
+        messages.success(request, f"Saved indicator scores for {student.registration_data.first_name}.")
+        return HttpResponseRedirect(f"{reverse('dorm-indicator-entry')}?step=1")
+
+    # saved scales, to pre-check the radios and fill the x/y badges
+    existing = {}
+    if behaviour:
+        existing = dict(StudentDormDetailReport.objects.filter(dorm__student=student, dorm__behaviour=behaviour)
+                        .values_list('rubric_indicator_id', 'scale'))
+    all_scales = []
+    for rubric in rubrics:
+        for ind in rubric.indicators:
+            ind.existing_scale = str(existing.get(ind.id, ''))    # SCALE_CHOICES keys are strings
+        rubric.n_scored = sum(1 for ind in rubric.indicators if ind.existing_scale)
+        # result = total of the saved scales / maximum score * 4 (same formula as dorm_indicator_count)
+        scales = [existing.get(ind.id, 0) for ind in rubric.indicators]
+        rubric.result = sum(scales) / (len(scales) * 4) * 4
+        all_scales += scales
+    total_result = sum(all_scales) / (len(all_scales) * 4) * 4 if all_scales else 0
+
+    return render(request, 'partials/gradebook/dorm_indicator_grading.html', {
+        'student': student,
+        'behaviour': behaviour,
+        'academic_year': academic_year,
+        'period': period,
+        'level': level,
+        'dorm': dict(DORM_CHOICES).get(dorm, 'Boys & Girls'),
+        'rubrics': rubrics,
+        'scale_choices': SCALE_CHOICES,
+        'total_result': total_result,
+    })
+
+
+@login_required
+@role_required('Dorm Mentor', 'Leaders')
+@require_POST
+def behav_indicator_count(request, pk):
+    """HTMX: from the radios currently picked (nothing is saved), return
+    - the x/y badge + result of one rubric (pk = Rubric id), swapped into #count-<pk>
+    - the overall result of all rubrics, swapped into #total-score (hx-swap-oob)"""
+    indicators = list(RubricIndicator.objects.values_list('id', 'rubric_id'))   # ALL indicators, 1 query
+
+    # picked scale of each indicator, 0 if not picked yet
+    scales = {}
+    for ind_id, _ in indicators:
+        value = request.POST.get(f'indicator_{ind_id}', '')
+        scales[ind_id] = int(value) if value.isdigit() else 0
+
+    # result = total of the picked scales / maximum score * 4   (maximum score = number of indicators * 4)
+    # rubric_scales = [scales[ind_id] for ind_id, rubric_id in indicators if rubric_id == pk]
+    # rubric_result = sum(rubric_scales) / (len(rubric_scales) * 4) * 4 if rubric_scales else 0
+    # total_result = sum(scales.values()) / (len(scales) * 4) * 4 if scales else 0
+    total_scales = len(SCALE_CHOICES)
+
+    print(total_scales)
+    rubric_scales = [scales[ind_id] for ind_id, rubric_id in indicators if rubric_id == pk]
+    rubric_result = sum(rubric_scales) / (len(rubric_scales) * total_scales) * total_scales if rubric_scales else 0
+    total_result = sum(scales.values()) / (len(scales) * total_scales) * total_scales if scales else 0
+
+    html = render_to_string('partials/gradebook/dorm_indicator_partials/count_badge.html', {
+        'rubric_id': pk,
+        'done': sum(1 for s in rubric_scales if s),
+        'total': len(rubric_scales),
+        'result': rubric_result,
+    })
+    # a 2nd element in the same response: hx-swap-oob makes HTMX put it into #total-score as well
+    html += render_to_string('partials/gradebook/dorm_indicator_partials/total_badge.html', {
+        'result': total_result,
+        'oob': True,
+    })
+    return HttpResponse(html)
+    
+@login_required
+def set_print_behav_acd_ind_date(request, pk):
+    return render(request, "partials/gradebook/print_date_modal.html", {
+        "form": RPCPrintDate(initial={"date": timezone.localdate()}),
+        "print_url": reverse("dorm-indicator-pdf", args=[pk]),  # ← check your real URL name
+    })
+    
+
+@login_required
+@role_required('Dorm Mentor', 'Leaders')
+def behav_indicator_pdf(request, pk):
+    behaviour = get_object_or_404(
+        ReportcardDormitory.objects.select_related('academic_year', 'period', 'level'),
+        pk=pk
+    )
+
+    student_id = request.GET.get('student')
+    student = get_object_or_404(
+        Student.objects.select_related('registration_data'), pk=student_id
+    )  # no longer optional — always require a student
+
+    reports = StudentDormitoryReport.objects.filter(
+        behaviour=behaviour, student=student
+    ).select_related('rubric').order_by('rubric__type', 'rubric__index')
+
+    # every rubric's indicators (all of them, also the ones not scored yet), same order as the grading page
+    reports = reports.prefetch_related(
+        Prefetch('rubric__rubricindicator_set', queryset=RubricIndicator.objects.order_by('index', 'id'), to_attr='indicators'))
+    # saved scale of each indicator, per rubric report: {(dorm_id, indicator_id): scale}
+    saved_scales = {
+        (dorm_id, ind_id): scale
+        for dorm_id, ind_id, scale in StudentDormDetailReport.objects.filter(dorm__in=reports)
+                                          .values_list('dorm_id', 'rubric_indicator_id', 'scale')
+    }
+
+    student_class = ClassMember.objects.filter(
+        student=student, is_active=True
+    ).select_related('kelas').first()
+    
+    form = RPCPrintDate(request.GET)
+    set_date = form.cleaned_data["date"] if form.is_valid() else timezone.localdate()
+    signing_date = f"{set_date.day} {INDONESIAN_MONTHS[set_date.month]} {set_date.year}"
     
 
     # ubah header cuma buat laporan asrama
@@ -10114,6 +10703,11 @@ def dorm_indicator_pdf(request, pk):
         "Spiritual": "A. SIKAP SPIRITUAL DAN KARAKTER",
         "Social": "B. SIKAP SOSIAL",
     }
+    
+    RUBRIC_TYPE_HEADER_LABELS = {
+        "Spiritual": "Sikap Spiritual",
+        "Social": "Sikap Sosial"
+    }
 
     RUBRIC_TYPE_ORDER = ["Spiritual", "Social"]
 
@@ -10130,6 +10724,10 @@ def dorm_indicator_pdf(request, pk):
         pdf_label_content = [
             [f"{pdf_label}"]
         ]
+        pdf_header = RUBRIC_TYPE_HEADER_LABELS.get(rubric_key, rubric_key)
+        # pdf_header_content = [
+        #     [f"{pdf_header}"]
+        # ]
         label_table = Table(pdf_label_content, colWidths=[19.8 * cm])
         # flowables.append(Paragraph(pdf_label, styles['group']))
         label_table.setStyle(TableStyle([
@@ -10140,18 +10738,23 @@ def dorm_indicator_pdf(request, pk):
         flowables.append(Spacer(0, 0.0 * cm))
 
         indikator_style = ParagraphStyle(
-            'IndikatorStyle', parent=styles['content'], fontSize=8.3,
+            'IndikatorStyle', parent=styles['content'], fontSize=8,
         )
 
         grade_style = ParagraphStyle(
             'GradeStyle', parent=styles['content'], fontSize=8.3, alignment=TA_CENTER
         )
+        
+        checkmark = ParagraphStyle(
+            'CheckStyle', fontName='Helvetica', fontSize=8, alignment=TA_CENTER,
+        )
 
         scale_keys = [key for key, _ in SCALE_CHOICES]     # ['1', '2', '3', '4']
         n_scales = len(scale_keys)
-        tick = "<font name='ZapfDingbats'>4</font>"        # ✔ (ZapfDingbats is built into ReportLab; Arial Narrow has no tick glyph)
+        # tick = "<font name='ZapfDingbats'>4</font>"        # ✔ (ZapfDingbats is built into ReportLab; Arial Narrow has no tick glyph)
+        tick = "✔"
 
-        table_data = [['No', 'Rubrik', 'Indikator'] + scale_keys]
+        table_data = [['No', pdf_header, 'Indikator'] + scale_keys]
         rubric_spans = []   # (first_row, last_row) of each rubric, to merge No + Rubrik downwards
         total_rows = []     # row index of each Total row
 
@@ -10163,7 +10766,7 @@ def dorm_indicator_pdf(request, pk):
                 total += scale or 0
                 table_data.append(
                     ['', '', Paragraph(ind.indicator_text or '-', indikator_style)]
-                    + [Paragraph(tick, grade_style) if str(scale) == key else '' for key in scale_keys]
+                    + [Paragraph(tick, checkmark) if str(scale) == key else '' for key in scale_keys]
                 )
             if len(table_data) == first:                   # rubric without indicators: 1 empty row
                 table_data.append(['', '', '-'] + [''] * n_scales)
@@ -10175,7 +10778,7 @@ def dorm_indicator_pdf(request, pk):
 
             # Total row: sum of the scales / maximum (number of indicators * number of scales)
             max_total = len(r.rubric.indicators) * n_scales
-            table_data.append(['', '', 'Total', str(r.score)] + [''] * (n_scales - 1))
+            table_data.append(['', '', 'Total Skor', f"{r.score} ({r.grade})"] + [''] * (n_scales - 1))
             total_rows.append(len(table_data) - 1)
 
         style = [
@@ -10183,8 +10786,8 @@ def dorm_indicator_pdf(request, pk):
             ('FONTSIZE', (0, 0), (-1, -1), 9),
             ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
             ('BOX', (0, 0), (-1, -1), 1, colors.black),
-            ('TOPPADDING', (0, 0), (-1, -1), 3),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+            ('TOPPADDING', (0, 0), (-1, -1), 1.5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 1.5),
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
             ('ALIGN', (0, 0), (-1, 0), 'CENTER'),          # header row
             ('ALIGN', (0, 1), (0, -1), 'CENTER'),          # No column
@@ -10281,9 +10884,192 @@ def dorm_indicator_pdf(request, pk):
     flowables.append(KeepTogether(signature_block))
 
     doc.header_overrides = custom
-    doc.build(flowables, onFirstPage=page_decorator, onLaterPages=page_decorator)
+    doc.build(flowables, onFirstPage=page_decorator, onLaterPages=page_decorator, canvasmaker=NumberedCanvas)
     # doc.build(flowables, onFirstPage=get_pdf_header, onLaterPages=get_pdf_header)
     buf.seek(0)
 
     filename = f"dorm_{student.id_number if student else behaviour.pk}_{behaviour.level}_{behaviour.period.period_name}.pdf"
     return FileResponse(buf, as_attachment=False, filename=filename)
+    
+@login_required
+@role_required('Admission', 'Dorm Mentor', 'Teachers', 'Leaders')
+def rubric_indicator_create(request):
+    if request.method == 'POST':
+        form = DormRubricIndCreateForm(request.POST, user=request.user)
+        if form.is_valid():
+            rubric = form.cleaned_data['rubric']
+            ind_type = form.cleaned_data['type']
+            lines = form.cleaned_data['indicator_text']
+
+            # indicator_text is unique=True across ALL rubrics: skip lines that already exist, or bulk_create crashes
+            existing = set(RubricIndicator.objects.filter(indicator_text__in=lines)
+                           .values_list('indicator_text', flat=True))
+            new_lines = [line for line in lines if line not in existing]
+
+            # new indicators go after this rubric's last one, in the order they were typed
+            last_index = RubricIndicator.objects.filter(rubric=rubric, type=ind_type).aggregate(m=Max('index'))['m'] or 0
+            if last_index is None:          # no indicators in this rubric yet
+                start = 1
+            else:                           # continue after the last existing index
+                start = last_index + 1
+            created = [
+                RubricIndicator(rubric=rubric, type=ind_type, indicator_text=line, index=last_index + i)
+                for i, line in enumerate(new_lines, 1)
+            ]
+            RubricIndicator.objects.bulk_create(created)
+
+            for ind in created:
+                log_activity(request.user, ind, 'add', "Created rubric indicator via frontend")
+
+            if created:
+                messages.success(request, f"{len(created)} rubric indicator(s) added successfully!")
+            if existing:
+                messages.warning(request, f"{len(existing)} indicator(s) already exist and were skipped: "
+                                          + "; ".join(sorted(existing)))
+            return redirect('rubric-indicator-create')     # back to a fresh form (step 1)
+    else:
+        form = DormRubricIndCreateForm(user=request.user)
+
+    return render(request, 'partials/gradebook/rubric_indicator_create.html', {'form': form})
+    
+    
+@login_required
+@role_required('Admission', 'Dorm Mentor', 'Teachers', 'Leaders')
+def rubric_indicator_table(request):
+    order_field, sort_by, sort_dir = get_sort_params(request, {
+        'type':      'type',
+        'rubric':    'rubric__index',          # rubric order as set up, not alphabetical
+        'indicator': 'indicator_text',
+        'index':     'index',
+    }, default_sort='rubric', default_dir='asc')
+
+    indc = RubricIndicator.objects.select_related('rubric')
+
+    indc = apply_filters(indc, request, {
+        'rubric': 'rubric_id',
+        'type':   'type',
+    })
+
+    search_query = request.GET.get('q', '')
+    if search_query:
+        indc = indc.filter(
+            Q(indicator_text__icontains=search_query) |
+            Q(rubric__description__icontains=search_query)
+        )
+
+    # sorted column first, then the rubric's own indicator order as a tiebreaker
+    indc = indc.order_by(order_field, 'rubric__index', 'index', 'id')
+
+    pnation_indc = Paginator(indc, 20).get_page(request.GET.get('page'))
+
+    return render(request, 'partials/gradebook/rubric_indicator_table.html', {
+        'pnation_indc': pnation_indc,
+        'sort_by': sort_by,
+        'sort_dir': sort_dir,
+        'search_query': search_query,
+        # options as {'id', 'label'}: Rubric.__str__ can be None, and `type` is a choice, not a model (no .id)
+        'extra_filters': [
+            {
+                'label': 'Type',
+                'param': 'type',
+                'options': [{'id': key, 'label': label} for key, label in TEMPLATE_TYPE_CHOICES],
+                'selected': request.GET.get('type', ''),
+            },
+            {
+                'label': 'Rubric',
+                'param': 'rubric',
+                'options': [{'id': r.id, 'label': f"{r.get_type_display()} — {r.description or '-'}"}
+                            for r in Rubric.objects.order_by('-type', 'index')],
+                'selected': request.GET.get('rubric', ''),
+            },
+        ],
+    })
+    
+    
+@login_required
+@role_required('Admission', 'Leaders')
+def rubric_indicator_del(request, pk):
+    indicator = get_object_or_404(RubricIndicator.objects.select_related('rubric'), pk=pk)
+
+    # the students' rubric reports that have a scale for this indicator (their score must be recalculated after the delete)
+    affected_ids = list(StudentDormDetailReport.objects.filter(rubric_indicator=indicator)
+                        .values_list('dorm_id', flat=True).distinct())
+
+    if request.method == 'POST':
+        rubric = indicator.rubric
+        log_activity(request.user, indicator, 'delete',
+                     f"Deleted rubric indicator: {indicator.indicator_text} ({rubric.description or '-'})")
+
+        with transaction.atomic():
+            indicator.delete()      # CASCADE: also deletes every StudentDormDetailReport of this indicator
+
+            # same formula as student_dorm_indicator_grading:
+            # total of the saved scales / maximum score * 100   (maximum score = number of indicators * number of scales)
+            total_scales = len(SCALE_CHOICES)
+            n_indicators = RubricIndicator.objects.filter(rubric=rubric).count()     # counted AFTER the delete
+            totals = dict(StudentDormDetailReport.objects.filter(dorm_id__in=affected_ids)
+                          .values('dorm_id').annotate(total=Sum('scale'))
+                          .values_list('dorm_id', 'total'))                         # 1 query for all students
+
+            for report in StudentDormitoryReport.objects.filter(pk__in=affected_ids):
+                total = totals.get(report.pk, 0)        # no scales left -> 0
+                if n_indicators:
+                    report.score = int(total / (n_indicators * total_scales) * 100 + 0.5)    # round half up
+                else:
+                    report.score = 0                    # the rubric has no indicators left
+                report.save()       # .save(), not .update(): fires set_dorm_grade + set_dorm_desc
+
+        messages.success(request, f"Rubric indicator deleted. Recalculated the score of {len(affected_ids)} student report(s).")
+        return redirect('rubric-indicator-table')
+
+    return render(request, 'partials/gradebook/grade_entry_delconf.html', {
+        'indicator': indicator,
+        'n_scored': len(affected_ids),
+    })
+    
+@login_required
+@role_required('Admission', 'Dorm Mentor', 'Teachers', 'Leaders')
+def rubric_indicator_edit(request, pk):
+    indicator = get_object_or_404(RubricIndicator.objects.select_related('rubric'), pk=pk)
+
+    IndicatorForm = modelform_factory(
+        RubricIndicator,
+        fields=('type', 'rubric', 'index', 'indicator_text'),
+    )
+
+    # saved scales belong to the OLD rubric's student reports: moving the indicator would mix two rubrics' scores
+    n_scored = StudentDormDetailReport.objects.filter(rubric_indicator=indicator).count()
+    can_pick_type = (request.user.is_staff or request.user.is_superuser
+                     or request.user.groups.filter(name='Admission').exists())
+
+    if request.method == 'POST':
+        form = IndicatorForm(request.POST, instance=indicator)
+    else:
+        form = IndicatorForm(instance=indicator)
+
+    # set BEFORE is_valid(): a disabled field ignores what is POSTed and keeps the saved value
+    if n_scored:
+        form.fields['rubric'].disabled = True
+        form.fields['type'].disabled = True
+    if not can_pick_type:
+        form.fields['type'].disabled = True
+
+    form.fields['rubric'].queryset = Rubric.objects.order_by('-type', 'index')
+    form.fields['rubric'].label_from_instance = lambda r: f"{r.get_type_display()} — {r.description or '-'}"
+
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        log_activity(request.user, indicator, 'change', f"Updated rubric indicator: {indicator.indicator_text}")
+        messages.success(request, "Rubric indicator updated successfully!")
+        return redirect('rubric-indicator-table')
+
+    form.fields['type'].widget.attrs.update({'class': 'select select-bordered w-full'})
+    form.fields['rubric'].widget.attrs.update({'class': 'select select-bordered w-full'})
+    form.fields['index'].widget.attrs.update({'class': 'input input-bordered w-full'})
+    form.fields['indicator_text'].widget.attrs.update({'class': 'textarea textarea-bordered w-full', 'rows': 3})
+
+    return render(request, 'partials/gradebook/rubric_indicator_edit.html', {
+        'form': form,
+        'indicator': indicator,
+        'n_scored': n_scored,
+    })

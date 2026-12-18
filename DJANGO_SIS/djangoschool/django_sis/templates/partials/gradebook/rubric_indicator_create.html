@@ -1,0 +1,38 @@
+{% extends "base_gradebook.html" %}
+
+{% block content %}
+<div class="flex-1 card card-compact bg-base-100 shadow-md p-4 mb-4">
+    <div class="collapse-title text-xl font-medium">Rubric Indicators</div>
+
+    <div class="card-body bg-base-100 border-base-200">
+        <form id="rubric-indicator-form" method="post" class="mt-4">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+            <div class="alert alert-error mb-4">{{ form.non_field_errors }}</div>
+            {% endif %}
+
+            <div class="row">
+                <div class="col-md-8 offset-md-2">
+                    {% for field in form %}
+                    <div class="form-row flex flex-wrap justify-start gap-4 mb-3">
+                        <div class="mb-1 basis-full md:flex-1">
+                            {{ field.label_tag }}
+                            {{ field }}
+                            <div class="error">{{ field.errors }}</div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="w-full z-20 border-t border-base-300 sticky bottom-0 bg-base-100 p-3 flex gap-2">
+    <button type="submit" form="rubric-indicator-form" class="btn-sm btn-success btn rounded-md legitRipple"
+            onclick="confirmSubmit(event)">
+        Save
+    </button>
+</div>
+{% endblock %}

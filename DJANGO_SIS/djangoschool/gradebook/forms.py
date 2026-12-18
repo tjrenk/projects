@@ -3944,3 +3944,91 @@ class DormBehaviourRubricIndicatorSearch(forms.Form):
             self.add_error('period', "This period doesn't belong to the selected academic year.")
         return cd
         
+        
+class AcademicBehaviourRubricIndicatorSearch(forms.Form):
+    """Step 0 of DormIndicatorEntryWizard. Period and level are required: the scores are stored
+    under one ReportcardDormitory (academic year / period / level)."""
+    academic_year = forms.ModelChoiceField(queryset=AcademicYear.objects.all())
+    period = forms.ModelChoiceField(
+        queryset=LearningPeriod.objects.filter(period_name__icontains='semester').select_related('academic_year'),
+    )
+    level = forms.ModelChoiceField(queryset=GradeLevel.objects.all())
+    kelas = forms.ModelChoiceField(queryset=Class.objects.all())
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        user = kwargs.pop('user', None)
+        for field in self.fields.values():
+            field.widget.attrs['class'] = 'custom-select mb-4'
+            
+        is_staff = user and (user.is_staff or user.is_superuser)
+        if user and not is_staff:
+            # newest year first: a teacher has one class per academic year (unique_class_data), we want the current one
+            homeroom_class = Class.objects.filter(teacher__user=user).order_by('-academic_year__year').first()
+            if not is_staff:
+                kelas_field = self.fields['kelas']
+                # newest year first: a teacher has one class per academic year (unique_class_data), we want the current one
+                homeroom_class = (Class.objects.filter(teacher__user=user).order_by('-academic_year__year').first()
+                                  if user else None)
+            if homeroom_class:
+                kelas_field = self.fields['kelas']
+                kelas_field.queryset = Class.objects.filter(pk=homeroom_class.pk)   # only their class
+                kelas_field.initial = homeroom_class.pk
+                kelas_field.disabled = True
+
+    def clean(self):
+        cd = super().clean()
+        ay, period = cd.get('academic_year'), cd.get('period')
+        if ay and period and period.academic_year_id != ay.id:
+            self.add_error('period', "This period doesn't belong to the selected academic year.")
+        return cd
+        
+
+class DormRubricIndCreateForm(forms.ModelForm):
+    """Bulk add RubricIndicators (same idea as CpmpCreateForm): pick the rubric, type one indicator per line.
+    Admission / staff also pick the type (B = academic behaviour, D = dormitory); everyone else gets it from their role."""
+    indicator_text = forms.CharField(
+        widget=forms.Textarea(attrs={
+            'class': 'form-control',
+            'rows': 10,
+            'placeholder': 'Enter one rubric indicator per line...'
+        }),
+        label='Rubric Indicators (one per line)'
+    )
+
+    class Meta:
+        model = RubricIndicator
+        fields = ['type', 'rubric']
+        labels = {'type': 'Nilai sikap'}
+        widgets = {
+            'type': forms.Select(attrs={'class': 'custom-select mb-4'}),
+            'rubric': forms.Select(attrs={'class': 'custom-select mb-4'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        user = kwargs.pop('user', None)
+        super().__init__(*args, **kwargs)
+        self.order_fields(['type', 'rubric', 'indicator_text'])
+
+        # Rubric.__str__ returns description, which can be empty -> show "Spiritual — ..." instead
+        self.fields['rubric'].queryset = Rubric.objects.order_by('-type', 'index')
+        self.fields['rubric'].label_from_instance = lambda r: f"{r.get_type_display()} — {r.description or '-'}"
+
+        # only Admission (and staff / superusers) choose academic vs dormitory; the rest is fixed by role
+        can_pick_type = user and (user.is_staff or user.is_superuser
+                                  or user.groups.filter(name='Admission').exists())
+        if not can_pick_type:
+            is_dorm = user and user.groups.filter(name='Dorm Mentor').exists()
+            self.fields['type'].initial = 'D' if is_dorm else 'B'
+            self.fields['type'].disabled = True     # disabled: Django ignores what is POSTed and keeps the initial value
+
+    def clean_indicator_text(self):
+        # one indicator per line: trim, drop empty lines and lines typed twice (keeps the typed order)
+        lines = []
+        for line in self.cleaned_data['indicator_text'].splitlines():
+            line = line.strip()
+            if line and line not in lines:
+                lines.append(line)
+        if not lines:
+            raise forms.ValidationError("Enter at least one indicator.")
+        return lines

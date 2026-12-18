@@ -259,8 +259,8 @@ class RubricIndicatorAdmin(admin.TabularInline):
     model = RubricIndicator
 
 class RubricIndicatorModelAdmin(admin.ModelAdmin):
-    list_display = ("rubric", "indicator_text", "index")
-    list_filter = ["rubric", "indicator_text", "index"]
+    list_display = ("rubric", "indicator_text", "index", "type")
+    list_filter = ["rubric", "indicator_text", "index", "type"]
 
 
 class RubricAdmin(admin.ModelAdmin):

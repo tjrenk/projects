@@ -2,6 +2,7 @@ from django.db import models
 from datetime import datetime, date
 from admission.models import AcademicYear, AbstractClass, Student, SchoolLevel, GradeLevel, Teacher, LearningPeriod
 from simple_history.models import HistoricalRecords
+from django.core import signing
 # from account.models import User
 
 # Create your models here.
@@ -192,6 +193,7 @@ class RubricIndicator(models.Model):
     rubric = models.ForeignKey(Rubric, on_delete=models.CASCADE)
     indicator_text = models.TextField(null=True, blank=True, unique=True)
     index = models.IntegerField(default=0)
+    type = models.CharField(max_length=1, default="D", choices=TEMPLATE_TYPE_CHOICES)
 
     class Meta:
         verbose_name_plural = "Rubric Indicators"
