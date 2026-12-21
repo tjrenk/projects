@@ -11,6 +11,7 @@ from gradebook.models import *
 from admission.models import *
 import re
 from django.utils.safestring import mark_safe
+from django.urls import reverse_lazy
 
 # Define grade choices
 FINAL_GRADE_CHOICES = [
@@ -3956,25 +3957,41 @@ class AcademicBehaviourRubricIndicatorSearch(forms.Form):
     kelas = forms.ModelChoiceField(queryset=Class.objects.all())
 
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
         user = kwargs.pop('user', None)
+        super().__init__(*args, **kwargs)
         for field in self.fields.values():
             field.widget.attrs['class'] = 'custom-select mb-4'
-            
+
+        # selected level / year: from the submitted data (POST, '0-level') or from the initial (Back button)
+        level = self.data.get(self.add_prefix('level')) or self.initial.get('level')
+        academic_year = self.data.get(self.add_prefix('academic_year')) or self.initial.get('academic_year')
+
+        kelas_field = self.fields['kelas']
         is_staff = user and (user.is_staff or user.is_superuser)
+        homeroom_class = None
         if user and not is_staff:
             # newest year first: a teacher has one class per academic year (unique_class_data), we want the current one
             homeroom_class = Class.objects.filter(teacher__user=user).order_by('-academic_year__year').first()
-            if not is_staff:
-                kelas_field = self.fields['kelas']
-                # newest year first: a teacher has one class per academic year (unique_class_data), we want the current one
-                homeroom_class = (Class.objects.filter(teacher__user=user).order_by('-academic_year__year').first()
-                                  if user else None)
-            if homeroom_class:
-                kelas_field = self.fields['kelas']
-                kelas_field.queryset = Class.objects.filter(pk=homeroom_class.pk)   # only their class
-                kelas_field.initial = homeroom_class.pk
-                kelas_field.disabled = True
+
+        if homeroom_class:
+            kelas_field.queryset = Class.objects.filter(pk=homeroom_class.pk)   # only their class
+            kelas_field.initial = homeroom_class.pk
+            kelas_field.disabled = True
+        else:
+            # staff: classes of the chosen level (and year), empty until a level is picked
+            classes = Class.objects.filter(level=level) if level else Class.objects.none()
+            if academic_year:
+                classes = classes.filter(academic_year=academic_year)
+            kelas_field.queryset = classes
+
+            # HTMX: reload the class options whenever level / academic year changes
+            for name in ('academic_year', 'level'):
+                self.fields[name].widget.attrs.update({
+                    'hx-get': reverse_lazy('get-kelas-behav-ind'),
+                    'hx-target': '#id_0-kelas',
+                    'hx-include': '#id_0-academic_year, #id_0-level',
+                    'hx-trigger': 'change',
+                })
 
     def clean(self):
         cd = super().clean()
@@ -4008,11 +4025,14 @@ class DormRubricIndCreateForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         user = kwargs.pop('user', None)
         super().__init__(*args, **kwargs)
-        self.order_fields(['type', 'rubric', 'indicator_text'])
 
         # Rubric.__str__ returns description, which can be empty -> show "Spiritual — ..." instead
         self.fields['rubric'].queryset = Rubric.objects.order_by('-type', 'index')
         self.fields['rubric'].label_from_instance = lambda r: f"{r.get_type_display()} — {r.description or '-'}"
+        self.fields['type'].choices = [
+            (value, 'Akademik' if value == 'B' else label)
+            for value, label in self.fields['type'].choices
+        ]
 
         # only Admission (and staff / superusers) choose academic vs dormitory; the rest is fixed by role
         can_pick_type = user and (user.is_staff or user.is_superuser

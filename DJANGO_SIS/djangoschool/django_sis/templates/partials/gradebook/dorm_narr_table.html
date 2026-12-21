@@ -49,7 +49,7 @@
 </thead>
             <tbody class="flex-1">
                 {% for ahead in pnation_narr_data %}
-                <tr class="hover:bg-base-200" onclick="window.location.href='{% url 'dorm-narration-edit' ahead.first_id %}'" style="cursor: pointer;">
+                <tr class="hover:bg-base-200" onclick="window.location.href='{% url 'dorm-narration-edit' ahead.first_id %}?next={{ request.get_full_path|urlencode }}'" style="cursor: pointer;">
                     <td class="flex-1">{{ ahead.year_name }}</td>
                     <td class="flex-1">{{ ahead.period_name|default:"-" }}</td>
                     <td class="flex-1">{{ ahead.level_name|default:"-" }}</td>

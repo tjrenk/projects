@@ -54,7 +54,7 @@
 </thead>
             <tbody class="flex-1">
                 {% for ahead in pnation_ah %}
-                <tr class="hover:bg-base-200" onclick="window.location.href='{% url 'ge-edit' ahead.id %}'" style="cursor: pointer;">
+                <tr class="hover:bg-base-200" onclick="window.location.href='{% url 'ge-edit' ahead.id %}?next={{ request.get_full_path|urlencode }}'" style="cursor: pointer;">
                     <td class="flex-1">{{ ahead.date }}</td>
                     <td class="flex-1"><strong>{{ ahead.course }}</strong></td>
                     <td class="flex-1"><strong>{{ ahead.assignment.name }}</strong></td>

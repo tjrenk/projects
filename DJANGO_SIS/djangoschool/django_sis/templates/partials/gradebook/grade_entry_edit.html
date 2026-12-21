@@ -15,6 +15,7 @@
 <div class="flex-1 card card-compact bg-base-100 shadow-md p-4 mb-4">
 <form method="post" class="w-full h-full">
     {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.GET.next }}">
     {{ formset.management_form }}
     <table class="mb-4">
         <h1 class="font-bold text-xl">Editing Assessment</h1>

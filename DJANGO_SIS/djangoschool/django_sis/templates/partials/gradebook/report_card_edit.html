@@ -4,6 +4,7 @@
 <div class="flex-1 card card-compact bg-base-100 shadow-md p-4 mb-4">
 <form method="post">
     {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.GET.next }}">
     {{ formset.management_form }}  {# REQUIRED: Handles the row counts #}
 
     <div class="table-responsive">

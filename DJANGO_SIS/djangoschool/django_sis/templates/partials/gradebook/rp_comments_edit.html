@@ -16,6 +16,7 @@
 
     <form method="post" id="teacher-notes-edit-form">
         {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.GET.next }}">
 
 <!--        changed both final score and grade to a text (uneditable) to avoid errors and desyncs between score and grading-->
 <!--        uncomment if you wanna keep it editable-->

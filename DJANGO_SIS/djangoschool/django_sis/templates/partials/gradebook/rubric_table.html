@@ -37,7 +37,7 @@
 <tbody>
     {% for row in pnation_sessions %}
     <tr class="hover:bg-base-200 cursor-pointer"
-        onclick="window.location.href='{% url 'rubric-edit' row.behaviour_id %}?student={{ row.student_id }}'">
+        onclick="window.location.href='{% url 'rubric-edit' row.behaviour_id %}?student={{ row.student_id }}&next={{ request.get_full_path|urlencode }}'">
         <td>{{ row.student__registration_data__first_name }} {{ row.student__registration_data__last_name }}</td>
         <td>{{ row.behaviour__academic_year__year }}</td>
         <td>{{ row.behaviour__period__period_name }}</td>

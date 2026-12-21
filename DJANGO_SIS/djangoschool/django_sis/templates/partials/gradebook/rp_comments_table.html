@@ -34,7 +34,7 @@
                     </thead>
                     <tbody>
                         {% for note in pnation_notes %}
-                        <tr class="hover:bg-base-200" onclick="window.location.href='{% url 'teacher-notes-edit' note.id %}'" style="cursor: pointer;">
+                        <tr class="hover:bg-base-200" onclick="window.location.href='{% url 'teacher-notes-edit' note.id %}?next={{ request.get_full_path|urlencode }}'" style="cursor: pointer;">
                             <td>{{ note.reportcard.student }}</td>
                             <td>{{ note.subject }}</td>
                             <td>{{ note.reportcard.academic_year }}</td>

@@ -45,7 +45,7 @@
                     <tbody>
                         {% for strepc in pnation_src %}
                         <tr class="hover:bg-base-300"
-                            onclick="window.location.href='{% url 'tc-view' strepc.id %}'"
+                            onclick="window.location.href='{% url 'tc-view' strepc.id %}?next={{ request.get_full_path|urlencode }}'"
                             style="cursor: pointer;">
                             <td>{{ strepc.academic_year }}</td>
                             <td>{{ strepc.is_mid }}</td>

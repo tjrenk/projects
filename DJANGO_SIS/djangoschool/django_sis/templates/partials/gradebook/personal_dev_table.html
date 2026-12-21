@@ -44,7 +44,7 @@
 </thead>
             <tbody class="flex-1">
                 {% for strpc in pnation_srpc %}
-                <tr class="hover:bg-base-200" onclick="window.location.href='{% url 'pdev-edit' strpc.id %}'" style="cursor: pointer;">
+                <tr class="hover:bg-base-200" onclick="window.location.href='{% url 'pdev-edit' strpc.id %}?next={{ request.get_full_path|urlencode }}'" style="cursor: pointer;">
                     <td class="flex-1"><strong>{{ strpc.reporcard.student }}</strong></td>
                     <td class="flex-1">{{ strpc.reporcard.academic_year }}</td>
                     <td class="flex-1">{{ strpc.reporcard.period }}</td>

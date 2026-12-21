@@ -12,6 +12,7 @@
 
     <form method="post" id="personal-dev-edit-form">
         {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.GET.next }}">
         {{ formset.management_form }}
         {% for form in formset %}
             {{ form.id }}

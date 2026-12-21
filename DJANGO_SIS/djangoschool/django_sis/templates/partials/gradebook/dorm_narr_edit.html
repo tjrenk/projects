@@ -11,6 +11,7 @@
 
     <form method="post" id="dorm-narr-edit-form">
         {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.GET.next }}">
         {{ formset.management_form }}
 
         {% if formset.total_error_count %}

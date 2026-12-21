@@ -53,6 +53,7 @@ from collections import defaultdict
 import math
 from django.utils.decorators import method_decorator
 from django.utils.html import escape
+from django.utils.http import url_has_allowed_host_and_scheme
 
 
 
@@ -2340,6 +2341,13 @@ def ge_edit(request, pk):
             # kalo bisa ini detect apa yg diedit dan didisplay editannya apa; buat later consideration aja
             log_activity(request.user, parent_head, 'change', "Updated via Grade Entry form")
             messages.success(request, "Grade record edited!")
+            next_url = request.POST.get('next') or request.GET.get('next')
+            if next_url and url_has_allowed_host_and_scheme(
+                next_url,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            ):
+                return redirect(next_url)
             return redirect('grade-entry-table')
     else:
         head_form = AssignmentHeadEditForm(instance=parent_head)
@@ -3088,6 +3096,13 @@ def rb_edit(request, pk):
         if formset.is_valid():
             formset.save()
             messages.success(request, "Behaviour grades updated successfully!")
+            next_url = request.POST.get('next') or request.GET.get('next')
+            if next_url and url_has_allowed_host_and_scheme(
+                next_url,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            ):
+                return redirect(next_url)
             redirect_url = reverse('rubric-table')
             return redirect(redirect_url)
             # if request.GET.get('next') == 'print' and student:
@@ -5214,6 +5229,13 @@ def pdev_edit(request, pk):
             formset.save()
             log_activity(request.user, instance, 'change', "changed a personal development data")
             messages.success(request, "Personal development grades updated!")
+            next_url = request.POST.get('next') or request.GET.get('next')
+            if next_url and url_has_allowed_host_and_scheme(
+                next_url,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            ):
+                return redirect(next_url)
             return redirect('pdev-edit', pk=pk)
     else:
         formset = PersonalDevFormSet(queryset=queryset)
@@ -5933,6 +5955,13 @@ def teacher_notes_edit(request, pk):
             form.save()
             log_activity(request.user, grade, 'change', "Updated subject teacher notes")
             messages.success(request, "Teacher notes updated successfully!")
+            next_url = request.POST.get('next') or request.GET.get('next')
+            if next_url and url_has_allowed_host_and_scheme(
+                next_url,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            ):
+                return redirect(next_url)
             return redirect('teacher-notes-table')
     else:
         form = TeacherNotesForm(instance=grade)
@@ -8050,8 +8079,14 @@ def dorm_edit(request, pk):
             formset.save()
             messages.success(request, "Behaviour grades updated successfully!")
             log_activity(request.user, behaviour, 'change', "changed a dorm behaviour grade data")
-            redirect_url = reverse('dorm-rubric-table')
-            return redirect(redirect_url)
+            next_url = request.POST.get('next') or request.GET.get('next')
+            if next_url and url_has_allowed_host_and_scheme(
+                next_url,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            ):
+                return redirect(next_url)
+            return redirect('dorm-rubric-table')
             # below is a part of the code to save on PDF print; the other one's on the edit template
             # if request.GET.get('next') == 'print' and student:
             #     pdf_url = reverse('dorm-rubric-pdf', kwargs={'pk': pk})
@@ -9260,6 +9295,13 @@ def rpc_narr_edit(request, pk):
             f"Saved narration templates for {instance.subject} / {instance.level} "
             f"and updated {updated} existing narration(s)."
         )
+        next_url = request.POST.get('next') or request.GET.get('next')
+        if next_url and url_has_allowed_host_and_scheme(
+            next_url,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(next_url)
         return redirect('rp-narration-table')       # <- change to your table's url name
 
     return render(request, 'partials/gradebook/rpc_final_narrative_edit.html', {
@@ -9455,6 +9497,13 @@ def behaviour_narr_edit(request, pk):
                          f"(grade {', '.join(o.lookup_grade for o in changed) or '-'}), applied to {applied} existing narration(s)")
         messages.success(request, f"Saved behaviour narration templates for {instance.rubric.get_type_display()} / {instance.academic_year} "
                                   f"and applied them to {applied} existing narration(s).")
+        next_url = request.POST.get('next') or request.GET.get('next')
+        if next_url and url_has_allowed_host_and_scheme(
+            next_url,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(next_url)
         return redirect('rb-narration-table')
 
     return render(request, 'partials/gradebook/behaviour_narr_edit.html', {'formset': formset, 'instance': instance})
@@ -9674,6 +9723,13 @@ def dorm_narr_edit(request, pk):
                          f"(grade {', '.join(o.lookup_grade for o in changed) or '-'}), applied to {applied} existing narration(s)")
         messages.success(request, f"Saved dormitory behaviour narration templates for {instance.rubric.get_type_display()} / {instance.academic_year} "
                                   f"and applied them to {applied} existing narration(s).")
+        next_url = request.POST.get('next') or request.GET.get('next')
+        if next_url and url_has_allowed_host_and_scheme(
+            next_url,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(next_url)
         return redirect('dorm-narration-table')
 
     return render(request, 'partials/gradebook/dorm_narr_edit.html', {'formset': formset, 'instance': instance})
@@ -9771,7 +9827,7 @@ class DormIndicatorEntryWizard(LoginRequiredMixin, SessionWizardView):
             students = students.distinct().order_by('registration_data__first_name', 'registration_data__last_name')
 
             # how many indicators each student already has a scale for in this year / period / level
-            n_indicators = RubricIndicator.objects.count()
+            n_indicators = RubricIndicator.objects.filter(type='D').count()
             n_scored = dict(
                 StudentDormDetailReport.objects.filter(
                     dorm__behaviour__academic_year=data0['academic_year'],
@@ -9853,7 +9909,7 @@ def student_dorm_indicator_grading(request, pk):
 
     # rubrics with their indicators (2 queries total), only rubrics that have indicators
     rubrics = Rubric.objects.order_by('-type', 'index').prefetch_related(
-        Prefetch('rubricindicator_set', queryset=RubricIndicator.objects.order_by('index', 'id'), to_attr='indicators'))
+        Prefetch('rubricindicator_set', queryset=RubricIndicator.objects.filter(type='D').order_by('index', 'id'), to_attr='indicators'))
     rubrics = [r for r in rubrics if r.indicators]
 
     # filter, not get_or_create: an empty container would show up in dorm_narr_table
@@ -9925,7 +9981,7 @@ def dorm_indicator_count(request, pk):
     """HTMX: from the radios currently picked (nothing is saved), return
     - the x/y badge + result of one rubric (pk = Rubric id), swapped into #count-<pk>
     - the overall result of all rubrics, swapped into #total-score (hx-swap-oob)"""
-    indicators = list(RubricIndicator.objects.values_list('id', 'rubric_id'))   # ALL indicators, 1 query
+    indicators = list(RubricIndicator.objects.filter(type='B').values_list('id', 'rubric_id'))   # ALL indicators, 1 query
 
     # picked scale of each indicator, 0 if not picked yet
     scales = {}
@@ -10311,7 +10367,7 @@ def dorm_indicator_pdf(request, pk):
     
 @method_decorator(role_required('Teachers', 'Leaders'), name='dispatch')
 class BehavIndicatorEntryWizard(LoginRequiredMixin, SessionWizardView):
-    template_name = "partials/gradebook/dorm_indicator_entry.html"
+    template_name = "partials/gradebook/rubric_indicator_entry.html"
 
     form_list = [
         ("0", AcademicBehaviourRubricIndicatorSearch),
@@ -10349,16 +10405,16 @@ class BehavIndicatorEntryWizard(LoginRequiredMixin, SessionWizardView):
             students = students.distinct().order_by('registration_data__first_name', 'registration_data__last_name')
 
             # how many indicators each student already has a scale for in this year / period / level
-            n_indicators = RubricIndicator.objects.count()
+            n_indicators = RubricIndicator.objects.filter(type='B').count()
             n_scored = dict(
-                StudentDormDetailReport.objects.filter(
-                    dorm__behaviour__academic_year=data0['academic_year'],
-                    dorm__behaviour__period=data0['period'],
-                    dorm__behaviour__level=data0['level'],
-                    dorm__behaviour__is_mid=False,
-                ).values('dorm__student_id')
+                StudentBehavDetailReport.objects.filter(
+                    behaviour__behaviour__academic_year=data0['academic_year'],
+                    behaviour__behaviour__period=data0['period'],
+                    behaviour__behaviour__level=data0['level'],
+                    behaviour__behaviour__is_mid=False,
+                ).values('behaviour__student_id')
                 .annotate(n=Count('rubric_indicator', distinct=True))
-                .values_list('dorm__student_id', 'n')
+                .values_list('behaviour__student_id', 'n')
             )
 
             initial_list = []
@@ -10398,8 +10454,8 @@ class BehavIndicatorEntryWizard(LoginRequiredMixin, SessionWizardView):
 
     def done(self, form_list, **kwargs):
         # the scores are saved per student by student_dorm_indicator_grading, nothing left to save here
-        messages.success(self.request, "Dormitory indicator grading has been finalized!")
-        return redirect('dorm-indicator-entry')
+        messages.success(self.request, "Academic indicator grading has been finalized!")
+        return redirect('rubric-indicator-entry')
 
 
 @login_required
@@ -10408,7 +10464,7 @@ def student_behav_indicator_grading(request, pk):
     student = get_object_or_404(Student.objects.select_related('registration_data'), pk=pk)
 
     # NAMA KEY HARUS SAMA: class DormIndicatorEntryWizard -> key wizard_dorm_indicator_entry_wizard
-    wizard_data = request.session.get('wizard_dorm_indicator_entry_wizard', {})
+    wizard_data = request.session.get('wizard_behav_indicator_entry_wizard', {})
     step_data = wizard_data.get('step_data', {}).get('0', {})
 
     def get_id(field):     # session stores values as lists: {'0-level': ['3']}
@@ -10418,32 +10474,33 @@ def student_behav_indicator_grading(request, pk):
     academic_year = AcademicYear.objects.filter(pk=get_id('academic_year')).first()
     period = LearningPeriod.objects.filter(pk=get_id('period')).first()
     level = GradeLevel.objects.filter(pk=get_id('level')).first()
-    if not (academic_year and period and level):
+    kelas = Class.objects.filter(pk=get_id('kelas')).first()
+    if not (academic_year and period and level and kelas):
         messages.warning(request, "Please choose the academic year, period and level first.")
-        return redirect('dorm-indicator-entry')
+        return redirect('rubric-indicator-entry')
 
     # the student must be in the selection (stops grading other students by editing the URL)
     dorm = get_id('dorm')
     in_selection = ClassMember.objects.filter(
-        student=student, is_active=True,
+        student=student, is_active=True, kelas=kelas,
         kelas__academic_year=academic_year, kelas__level=level,
     ).exists()
-    if not in_selection or (dorm and student.registration_data.gender != {'B': 'M', 'G': 'F'}[dorm]):
-        raise Http404("This student is not in the selected academic year / level / dorm.")
+    if not in_selection:
+        raise Http404("This student is not in the selected academic year / level / class.")
 
     # rubrics with their indicators (2 queries total), only rubrics that have indicators
     rubrics = Rubric.objects.order_by('-type', 'index').prefetch_related(
-        Prefetch('rubricindicator_set', queryset=RubricIndicator.objects.order_by('index', 'id'), to_attr='indicators'))
+        Prefetch('rubricindicator_set', queryset=RubricIndicator.objects.filter(type='B').order_by('index', 'id'), to_attr='indicators'))
     rubrics = [r for r in rubrics if r.indicators]
 
     # filter, not get_or_create: an empty container would show up in dorm_narr_table
-    behaviour = ReportcardDormitory.objects.filter(
+    behaviour = ReportcardBehaviour.objects.filter(
         academic_year=academic_year, period=period, level=level, is_mid=False).first()
 
     if request.method == 'POST':
         with transaction.atomic():
             if behaviour is None:
-                behaviour = ReportcardDormitory.objects.create(
+                behaviour = ReportcardBehaviour.objects.create(
                     academic_year=academic_year, period=period, level=level, is_mid=False)
             for rubric in rubrics:
                 parent = None
@@ -10452,27 +10509,27 @@ def student_behav_indicator_grading(request, pk):
                     if scale not in dict(SCALE_CHOICES):    # skipped / invalid radio
                         continue
                     if parent is None:   # the rubric's StudentDormitoryReport, created on its first scored indicator
-                        parent, _ = StudentDormitoryReport.objects.get_or_create(
+                        parent, _ = StudentBehaviourReport.objects.get_or_create(
                             student=student, behaviour=behaviour, rubric=rubric)
-                    StudentDormDetailReport.objects.update_or_create(
-                        dorm=parent, rubric_indicator=ind, defaults={'scale': int(scale)})
+                    StudentBehavDetailReport.objects.update_or_create(
+                        behaviour=parent, rubric_indicator=ind, defaults={'scale': int(scale)})
 
                 # saving
                 if parent is not None:
                     total_scales = len(SCALE_CHOICES)
-                    saved_scales = StudentDormDetailReport.objects.filter(dorm=parent).values_list('scale', flat=True)
+                    saved_scales = StudentBehavDetailReport.objects.filter(behaviour=parent).values_list('scale', flat=True)
                     rubric_result = sum(saved_scales) / (len(rubric.indicators) * total_scales) * 100
                     parent.score = int(rubric_result + 0.5)    # round half up (Python's round() turns 2.5 into 2)
                     parent.save()
-            log_activity(request.user, student, 'change', f"Saved dormitory indicator scores for {level} / {period}")
+            log_activity(request.user, student, 'change', f"Saved academic indicator scores for {level} / {period}")
 
         messages.success(request, f"Saved indicator scores for {student.registration_data.first_name}.")
-        return HttpResponseRedirect(f"{reverse('dorm-indicator-entry')}?step=1")
+        return HttpResponseRedirect(f"{reverse('rubric-indicator-entry')}?step=1")
 
     # saved scales, to pre-check the radios and fill the x/y badges
     existing = {}
     if behaviour:
-        existing = dict(StudentDormDetailReport.objects.filter(dorm__student=student, dorm__behaviour=behaviour)
+        existing = dict(StudentBehavDetailReport.objects.filter(behaviour__student=student, behaviour__behaviour=behaviour)
                         .values_list('rubric_indicator_id', 'scale'))
     all_scales = []
     for rubric in rubrics:
@@ -10485,17 +10542,31 @@ def student_behav_indicator_grading(request, pk):
         all_scales += scales
     total_result = sum(all_scales) / (len(all_scales) * 4) * 4 if all_scales else 0
 
-    return render(request, 'partials/gradebook/dorm_indicator_grading.html', {
+    return render(request, 'partials/gradebook/rubric_indicator_grading.html', {
         'student': student,
         'behaviour': behaviour,
         'academic_year': academic_year,
         'period': period,
         'level': level,
-        'dorm': dict(DORM_CHOICES).get(dorm, 'Boys & Girls'),
+        'kelas': kelas,
         'rubrics': rubrics,
         'scale_choices': SCALE_CHOICES,
         'total_result': total_result,
     })
+    
+@login_required
+def get_kelas_behav_ind(request):
+    level_id = request.GET.get('0-level') or request.GET.get('level')
+    academic_year_id = request.GET.get('0-academic_year') or request.GET.get('academic_year')
+    selected_kelas = request.GET.get('0-kelas') or request.GET.get('kelas')
+    classes = Class.objects.filter(level_id=level_id) if level_id else Class.objects.none()
+    if academic_year_id:
+        classes = classes.filter(academic_year_id=academic_year_id)
+    context = {
+        'kelas_list': classes,
+        'selected_kelas': selected_kelas,
+    }
+    return render(request, "partials/gradebook/rubric_entry_partials/kelas.html", context)
 
 
 @login_required
@@ -10505,7 +10576,7 @@ def behav_indicator_count(request, pk):
     """HTMX: from the radios currently picked (nothing is saved), return
     - the x/y badge + result of one rubric (pk = Rubric id), swapped into #count-<pk>
     - the overall result of all rubrics, swapped into #total-score (hx-swap-oob)"""
-    indicators = list(RubricIndicator.objects.values_list('id', 'rubric_id'))   # ALL indicators, 1 query
+    indicators = list(RubricIndicator.objects.filter(type='B').values_list('id', 'rubric_id'))   # ALL indicators, 1 query
 
     # picked scale of each indicator, 0 if not picked yet
     scales = {}
@@ -11061,6 +11132,13 @@ def rubric_indicator_edit(request, pk):
         form.save()
         log_activity(request.user, indicator, 'change', f"Updated rubric indicator: {indicator.indicator_text}")
         messages.success(request, "Rubric indicator updated successfully!")
+        next_url = request.POST.get('next') or request.GET.get('next')
+        if next_url and url_has_allowed_host_and_scheme(
+            next_url,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(next_url)
         return redirect('rubric-indicator-table')
 
     form.fields['type'].widget.attrs.update({'class': 'select select-bordered w-full'})

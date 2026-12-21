@@ -109,11 +109,14 @@ urlpatterns = [
     path('rubric-indicator-del/<int:pk>', views.rubric_indicator_del, name='rubric-indicator-del'),
     path('rubric-indicator-edit/<int:pk>', views.rubric_indicator_edit, name='rubric-indicator-edit'),
     
-    # ACADEMIC RUBRIC INDICATOR GRADING ENTRY (unfinished; requires schema change)
+    
+    # ACADEMIC RUBRIC INDICATOR GRADING ENTRY
     path('rubric-indicator-entry/', views.BehavIndicatorEntryWizard.as_view(), name='rubric-indicator-entry'),
     path('rubric-indicator-grading/<int:pk>', views.student_behav_indicator_grading, name='student-rubric-indicator-grading'),
     path('rubric-indicator-count/<int:pk>', views.behav_indicator_count, name='rubric-indicator-count'),
     path('rubric-indicator-pdf/<int:pk>', views.behav_indicator_pdf, name='rubric-indicator-pdf'),
+    path("rubric-indicator/<int:pk>/set-print-date/", views.set_print_behav_acd_ind_date, name="set-print-behav-acd-ind-date"),
+    path('get-kelas-behav-ind/', views.get_kelas_behav_ind, name='get-kelas-behav-ind'),
 
     # BEHAVIOUR DESCRIPTION TEMPLATE
     path("behaviour-narration", views.BehaviourNarrationWizard.as_view(), name="behaviour-narr"),

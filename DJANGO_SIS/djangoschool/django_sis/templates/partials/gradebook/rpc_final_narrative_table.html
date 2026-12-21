@@ -51,7 +51,7 @@
 </thead>
             <tbody class="flex-1">
                 {% for ahead in pnation_narr_data %}
-                <tr class="hover:bg-base-200" onclick="window.location.href='{% url 'rp-narration-edit' ahead.first_id %}'" style="cursor: pointer;">
+                <tr class="hover:bg-base-200" onclick="window.location.href='{% url 'rp-narration-edit' ahead.first_id %}?next={{ request.get_full_path|urlencode }}'" style="cursor: pointer;">
                     <td class="flex-1">{{ ahead.subject_name }}</td>
                     <td class="flex-1"><strong>{{ ahead.level_name }}</strong></td>
 <!--                    <td class="flex-1"><strong>{{ ahead.first_id }}</strong></td>-->

@@ -148,7 +148,7 @@
                     <div class="divider text-base-content/40 menu-title divider-start">Gradebook</div>
 
                     <li class="mb-2">
-                            <details {% if request.resolver_match.url_name|in_list:"grade-entry,student-attendance,report-card,rubric-entry,rp-comment,extra-report,personal-dev,cpmp-create,dorm-rubric-entry,dorm-indicator-entry,dorm-indicator-grading,rp-narration-create,rb-narration-create,dorm-narration-create,rubric-indicator-create" %}open{% endif %}>
+                            <details {% if request.resolver_match.url_name|in_list:"grade-entry,student-attendance,report-card,rubric-entry,rubric-indicator-entry,rubric-indicator-grading,rp-comment,extra-report,personal-dev,cpmp-create,dorm-rubric-entry,dorm-indicator-entry,dorm-indicator-grading,rp-narration-create,rb-narration-create,dorm-narration-create,rubric-indicator-create" %}open{% endif %}>
                             <summary><i class="fa-solid fa-keyboard"></i>Data Entry</summary>
                             <ul>
                                 {% if teacher or user.is_staff %}
@@ -162,12 +162,14 @@
                                     <li><a class="nav-link {% if request.resolver_match.url_name == 'report-card' %}active{% endif %}" href="{% url 'report-card' %}">Hr Teacher's Comments</a></li>
                                 {% endif %}
                                 {% if is_homeroom %}
-                                <li><a class="nav-link {% if request.resolver_match.url_name == 'rubric-entry' %}active{% endif %}" href="{% url 'rubric-entry' %}">Student Behaviour</a></li>
+                                <!-- <li><a class="nav-link {% if request.resolver_match.url_name == 'rubric-entry' %}active{% endif %}" href="{% url 'rubric-entry' %}">Student Behaviour</a></li> -->
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'rubric-indicator-entry' %}active{% endif %}" href="{% url 'rubric-indicator-entry' %}">Academic Behaviour Reports</a></li>
                                 {% elif user.is_staff %}
-                                <li><a class="nav-link {% if request.resolver_match.url_name == 'rubric-entry' %}active{% endif %}" href="{% url 'rubric-entry' %}">Student Behaviour</a></li>
+                                <!-- <li><a class="nav-link {% if request.resolver_match.url_name == 'rubric-entry' %}active{% endif %}" href="{% url 'rubric-entry' %}">Student Behaviour</a></li> -->
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'rubric-indicator-entry' %}active{% endif %}" href="{% url 'rubric-indicator-entry' %}">Academic Behaviour Reports</a></li>
                                 {% endif %}
                                 {% if dorm_mentor or user.is_staff %}
-                                <li><a class="nav-link {% if request.resolver_match.url_name == 'dorm-rubric-entry' %}active{% endif %}" href="{% url 'dorm-rubric-entry' %}">Student Behaviour in Dormitory</a></li>
+                                <!-- <li><a class="nav-link {% if request.resolver_match.url_name == 'dorm-rubric-entry' %}active{% endif %}" href="{% url 'dorm-rubric-entry' %}">Student Behaviour in Dormitory</a></li> -->
                                 <li><a class="nav-link {% if request.resolver_match.url_name == 'dorm-indicator-entry' %}active{% endif %}" href="{% url 'dorm-indicator-entry' %}">Dormitory Behaviour Reports</a></li>
                                 {% else %}
 

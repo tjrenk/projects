@@ -4,6 +4,7 @@
 <div class="flex-1 card card-compact bg-base-100 shadow-md p-4 mb-4">
 <form method="post" class="w-full h-full">
     {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.GET.next }}">
     <table class="mb-4">
         <tr>
             <td><h1 class="text-3xl font-bold mb-4">Edit Rubric Indicator</h1></td>

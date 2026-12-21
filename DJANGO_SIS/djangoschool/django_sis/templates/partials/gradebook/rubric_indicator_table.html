@@ -10,7 +10,7 @@
         <h1 style="font-size: 30px">Rubric Indicators</h1>
     </div>
     <div class="navbar-end">
-        <a href="{% url 'rubric-indicator-create' %}" class="btn btn-sm btn-primary rounded-md legitRipple">Add indicators</a>
+       
     </div>
 </div>
 
@@ -29,7 +29,7 @@
             </thead>
             <tbody>
                 {% for ind in pnation_indc %}
-                <tr class="hover:bg-base-200" onclick="window.location.href='{% url 'rubric-indicator-edit' ind.id %}'" style="cursor: pointer;">
+                <tr class="hover:bg-base-200" onclick="window.location.href='{% url 'rubric-indicator-edit' ind.id %}?next={{ request.get_full_path|urlencode }}'" style="cursor: pointer;">
                     <td>
                         <span class="badge {% if ind.type == 'D' %}badge-warning{% else %}badge-info{% endif %}">
                             {{ ind.get_type_display }}
