@@ -10612,7 +10612,8 @@ def behav_indicator_count(request, pk):
 def set_print_behav_acd_ind_date(request, pk):
     return render(request, "partials/gradebook/print_date_modal.html", {
         "form": RPCPrintDate(initial={"date": timezone.localdate()}),
-        "print_url": reverse("dorm-indicator-pdf", args=[pk]),  # ← check your real URL name
+        "print_url": reverse("rubric-indicator-pdf", args=[pk]),  # ← check your real URL name
+        "student_id": request.GET.get("student"),
     })
     
 
@@ -10620,7 +10621,7 @@ def set_print_behav_acd_ind_date(request, pk):
 @role_required('Dorm Mentor', 'Leaders')
 def behav_indicator_pdf(request, pk):
     behaviour = get_object_or_404(
-        ReportcardDormitory.objects.select_related('academic_year', 'period', 'level'),
+        ReportcardBehaviour.objects.select_related('academic_year', 'period', 'level'),
         pk=pk
     )
 
@@ -10629,18 +10630,18 @@ def behav_indicator_pdf(request, pk):
         Student.objects.select_related('registration_data'), pk=student_id
     )  # no longer optional — always require a student
 
-    reports = StudentDormitoryReport.objects.filter(
+    reports = StudentBehaviourReport.objects.filter(
         behaviour=behaviour, student=student
     ).select_related('rubric').order_by('rubric__type', 'rubric__index')
 
     # every rubric's indicators (all of them, also the ones not scored yet), same order as the grading page
     reports = reports.prefetch_related(
-        Prefetch('rubric__rubricindicator_set', queryset=RubricIndicator.objects.order_by('index', 'id'), to_attr='indicators'))
+        Prefetch('rubric__rubricindicator_set', queryset=RubricIndicator.objects.filter(type='B').order_by('index', 'id'), to_attr='indicators'))
     # saved scale of each indicator, per rubric report: {(dorm_id, indicator_id): scale}
     saved_scales = {
-        (dorm_id, ind_id): scale
-        for dorm_id, ind_id, scale in StudentDormDetailReport.objects.filter(dorm__in=reports)
-                                          .values_list('dorm_id', 'rubric_indicator_id', 'scale')
+        (report_id, ind_id): scale
+        for report_id, ind_id, scale in StudentBehavDetailReport.objects.filter(behaviour__in=reports)
+                                          .values_list('behaviour_id', 'rubric_indicator_id', 'scale')
     }
 
     student_class = ClassMember.objects.filter(
@@ -10654,12 +10655,6 @@ def behav_indicator_pdf(request, pk):
 
     # ubah header cuma buat laporan asrama
     # INI MASIH BLM FIX YA, LOKASI ASRAMA BELUM DIIMPLEMEN, INI PLACEHOLDER DOANG
-    custom = {'school': "ASRAMA SMAK EKUMENE",
-              'address': "Putra - Jl. Gading Mas Raya A8 No 11, Kelapa Gading Timur, Jakarta Utara; Klp. Cengkir Bar. X Blok FR2 No.3 RT.2/RW.13, Klp. Gading Tim., Kec. Klp. Gading, Jkt Utara, Daerah Khusus Ibukota Jakarta 14240<br/>Putri - Gading Kirana Barat VII Blok CS No.16, RT.014/RW.008, Jakarta Utara 14240",
-              'npsn': None,
-              'styles': {
-                  'addr': {'spaceAfter': 0.5},
-              }}
 
     user = request.user
     date = datetime.now().strftime("%d %B %Y, %H:%M")
@@ -10689,7 +10684,7 @@ def behav_indicator_pdf(request, pk):
 
     flowables = [Spacer(1, 0.0*cm)]
 
-    flowables.append(Paragraph("LAPORAN PENILAIAN SIKAP ASRAMA", styles['title']))
+    flowables.append(Paragraph("LAPORAN PENILAIAN SIKAP", styles['title']))
     # flowables.append(Paragraph(
     #     f"{student.registration_data.first_name} {student.registration_data.last_name} — {behaviour.academic_year} / {behaviour.period.period_name} — {behaviour.level}",
     #     styles['subtitle']
@@ -10744,15 +10739,8 @@ def behav_indicator_pdf(request, pk):
          'Semester', ':', period_number],
         ['', 'NISN', ':', student.nisn or '-',
          'Tahun Ajaran', ':', f"{acayear}/{acayear + 1}"],
-        # [',', 'Asrama', ':', Paragraph("<br/>".join(location), loc_style),
-        #  '', '', '', ''],
-        ['', 'Asrama', ':', location_items, '', '', ''],
     ]
-    # ORIGINAL VALUES IN CASE SOMETHING GOES WRONG
-    # meta_table = Table(meta_data, colWidths=[1.8 * cm, 0.4 * cm, 6.3 * cm, 2.3 * cm, 0.4 * cm, 5.8 * cm])
-
-    # isian array itu dimasukkin ke dlm tabel, sama konfigurasi jarak kiri-kanan antar kolom)
-    meta_table = Table(meta_data, colWidths=[0.5 * cm, 2.6 * cm, 0.4 * cm, 11.1 * cm, 2.3 * cm, 0.4 * cm, 2.1 * cm, 0.0 * cm, 5.0 * cm], rowHeights=[0.53 * cm, 0.53 * cm, 0.6 * cm, None])
+    meta_table = Table(meta_data, colWidths=[0.5 * cm, 3.5 * cm, 0.4 * cm, 6.3 * cm, 2.3 * cm, 0.4 * cm, 6.0 * cm])
 
     # styling tabel
     meta_table.setStyle(TableStyle([
@@ -10954,12 +10942,11 @@ def behav_indicator_pdf(request, pk):
     ]
     flowables.append(KeepTogether(signature_block))
 
-    doc.header_overrides = custom
     doc.build(flowables, onFirstPage=page_decorator, onLaterPages=page_decorator, canvasmaker=NumberedCanvas)
     # doc.build(flowables, onFirstPage=get_pdf_header, onLaterPages=get_pdf_header)
     buf.seek(0)
 
-    filename = f"dorm_{student.id_number if student else behaviour.pk}_{behaviour.level}_{behaviour.period.period_name}.pdf"
+    filename = f"behaviour_{student.id_number}_{behaviour.level}_{behaviour.period.period_name}.pdf"
     return FileResponse(buf, as_attachment=False, filename=filename)
     
 @login_required
