@@ -146,6 +146,16 @@ urlpatterns = [
     # EXTRA INFO
     # path('extra-info/', views.ExtraInfoWizard.as_view(), name='extra-info'),
     path('get-act-subj/', views.get_act_subj, name='get-act-subj'),
+    
+    # ACHIEVEMENTS (PRESTASI)
+    path('report-card-ach/', views.ReportCardAchForm.as_view(), name='report-card-ach'),
+    path('report-card-ach-grading/<int:pk>', views.student_achievement_grading, name='report-card-ach-grading'),
+    path('achievement-row/', views.achievement_row, name='achievement-row'),
+    
+    # ACHIEVEMENTS (PRESTASI) CRUD
+    path('achievement-table/', views.achievement_table, name='achievement-table'),
+    path('achievement-edit/<int:pk>', views.achievement_edit, name='achievement-edit'),
+    path('achievement-del/<int:pk>', views.achievement_del, name='achievement-del'),
 
     # GRADES WIZARD
     path('grades-wizard/', views.GradesWizard.as_view(), name='grades-wizard'),

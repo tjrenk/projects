@@ -4052,3 +4052,42 @@ class DormRubricIndCreateForm(forms.ModelForm):
         if not lines:
             raise forms.ValidationError("Enter at least one indicator.")
         return lines
+        
+class ReportCardAchSearch(AcademicBehaviourRubricIndicatorSearch):
+    """Step 0 of ReportCardAchForm: same fields as academic behaviour + the mid/final switch,
+    because StudentReportcard is saved per term."""
+    is_mid = forms.BooleanField(
+        required=False,
+        widget=forms.CheckboxInput(),
+        label="Mid?",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['is_mid'].widget.attrs['class'] = 'form-check-input'     # not 'custom-select', it's a checkbox        
+
+
+class ReportCardAchievementForm(forms.Form):  # plain Form, not ModelForm
+    student_id = forms.IntegerField(widget=forms.HiddenInput())
+    student_name = forms.CharField(
+        required=False,
+        widget=forms.TextInput(attrs={'class': 'form-control', 'readonly': True})
+    )
+    extra_type = forms.CharField(widget=forms.HiddenInput())
+    extra_description = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={'class': 'form-control'}),
+        label="Achievement Name",
+    )
+    extra_notes = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
+        label="Description"
+    )
+    is_mid = forms.BooleanField(
+        required=False,
+        widget=forms.CheckboxInput(),
+        label="Mid?",
+    )
+
+ReportCardAchievementFormset = formset_factory(ReportCardAchievementForm, extra=0)

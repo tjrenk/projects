@@ -14,8 +14,6 @@ GRADE_CHOICES = [
     ("E", "E"),
 ]
 EXTRA_CHOICES = [
-    ("EK", "Ekstrakurikuler"),
-    ("PD", "Pengembangan Diri"),
     ("P", "Prestasi"),
 ]
 
@@ -274,9 +272,8 @@ class StudentBehaviourReport(models.Model):
 
 class StudentReportExtra(models.Model):
     reportcard = models.ForeignKey(StudentReportcard, on_delete=models.CASCADE)
-    extra_type = models.CharField(max_length=2, choices=EXTRA_CHOICES)
+    extra_type = models.CharField(max_length=2, choices=EXTRA_CHOICES, default='P')
     extra_description = models.TextField(null=True, blank=True)
-    extra_score = models.IntegerField(default=0)
     extra_notes = models.TextField(null=True, blank=True)
 
 class ReportcardRubricTemplate(models.Model):

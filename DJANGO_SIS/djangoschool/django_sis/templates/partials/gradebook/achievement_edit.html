@@ -1,0 +1,39 @@
+{% extends "base_gradebook.html" %}
+
+{% block content %}
+<div class="flex-1 card card-compact bg-base-100 shadow-md p-4 mb-4">
+<form method="post" class="w-full h-full">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.GET.next }}">
+
+    <h1 class="text-3xl font-bold mb-4">Edit Achievement</h1>
+
+    <p class="mb-4">
+        <strong>{{ reportcard.student.registration_data.first_name }} {{ reportcard.student.registration_data.last_name|default:"" }}</strong>
+        &mdash; {{ reportcard.academic_year }} / {{ reportcard.period.period_name }}{% if reportcard.is_mid %} (Mid){% endif %} / {{ reportcard.level }}
+    </p>
+
+    <div class="table-responsive">
+        <table class="table table-hover table-bordered align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 45%;">Achievement Name</th>
+                    <th style="width: 55%;">Description</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>{{ form.extra_description }}<div class="error">{{ form.extra_description.errors }}</div></td>
+                    <td>{{ form.extra_notes }}<div class="error">{{ form.extra_notes.errors }}</div></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="w-full z-20 border-t border-base-300 sticky bottom-0 bg-base-100 p-3 flex gap-2">
+        <button type="submit" class="btn-sm btn-success btn rounded-md legitRipple">Save</button>
+        <a href="{% url 'achievement-table' %}" class="btn-sm btn-error btn rounded-md legitRipple">Cancel</a>
+    </div>
+</form>
+</div>
+{% endblock %}

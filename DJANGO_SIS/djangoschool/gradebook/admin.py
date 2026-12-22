@@ -332,8 +332,8 @@ class StudentBehaviorAdmin(admin.ModelAdmin):
 
 
 class StudentReportExtraAdmin(admin.ModelAdmin):
-    list_display = ("reportcard", "extra_type", "extra_description", "extra_score", "extra_notes")
-    list_filter = ["reportcard", "extra_type", "extra_description", "extra_score", "extra_notes"]
+    list_display = ("reportcard", "extra_type", "extra_description", "extra_notes")
+    list_filter = ["reportcard", "extra_type", "extra_description", "extra_notes"]
 
 
 class ReportcardRubricTemplateAdmin(admin.ModelAdmin):

@@ -1,0 +1,146 @@
+{% extends "base_gradebook.html" %}
+
+{% block content %}
+<style>
+.bold { font-weight: bold; }
+input[name$="-student_name"] {
+    border: none;
+    background-color: transparent;
+    font-weight: bold;
+    width: 100%;
+}
+</style>
+
+<div class="flex-1 card card-compact bg-base-100 shadow-md p-4 mb-4">
+
+    <div class="collapse-title text-xl font-medium">Student's Achievements at School Entry {% if selected_is_mid == True %}(Midterms){% else %}(Finals){% endif %}</div>
+
+    <div class="w-full flex justify-center mb-8 mt-2">
+        <ul class="steps w-full max-w-2xl">
+            <li class="step {% if wizard.steps.step1 >= 1 %}step-primary{% endif %}">
+                <h1 class="{% if wizard.steps.step1 >= 1 %}bold{% endif %}">Select Year, Period, Level & Class</h1>
+            </li>
+            <li class="step {% if wizard.steps.step1 >= 2 %}step-primary{% endif %}">
+                <h1 class="{% if wizard.steps.step1 >= 2 %}bold{% endif %}">Choose A Student To Grade</h1>
+            </li>
+        </ul>
+    </div>
+
+    <div class="card-body bg-base-100 border-base-200">
+        <form id="rubric-indicator-form" action="" method="post">
+            {% csrf_token %}
+            {{ wizard.management_form }}
+
+            {% if wizard.form.non_field_errors %}
+            <div class="alert alert-error mb-3">{{ wizard.form.non_field_errors }}</div>
+            {% endif %}
+
+            {# === STEP 2 (index '1'): student list === #}
+            {% if wizard.steps.current == '1' %}
+                {{ wizard.form.management_form }}
+
+                <div class="grid grid-cols-4 gap-4 mb-6 p-4 bg-base-200 rounded-lg">
+                    <div>
+                        <p class="text-gray-600 text-sm"><strong>Academic Year:</strong></p>
+                        <p class="text-md font-semibold">{{ selected_academic_year }}</p>
+                    </div>
+                    <div>
+                        <p class="text-gray-600 text-sm"><strong>Period:</strong></p>
+                        <p class="text-md font-semibold">{{ selected_period }}</p>
+                    </div>
+                    <div>
+                        <p class="text-gray-600 text-sm"><strong>Level:</strong></p>
+                        <p class="text-md font-semibold">{{ selected_level }}</p>
+                    </div>
+                    <div>
+                        <p class="text-gray-600 text-sm"><strong>Class:</strong></p>
+                        <p class="text-md font-semibold">{{ selected_kelas }}</p>
+                    </div>
+                </div>
+
+                {% if wizard.form.forms %}
+                <div class="table-responsive">
+                    <table class="table table-hover table-bordered align-middle">
+                        <thead class="bg-base-200 rounded-md">
+                            <tr>
+                                <th style="width:25%;">NISN</th>
+                                <th style="width:35%;">Student</th>
+                                <th style="width:20%;">Status</th>
+                                <th style="width:20%;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for form in wizard.form %}
+                            <tr>
+                                {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+
+                                <td>{{ form.student_nisn }}</td>
+                                <td>{{ form.student_name }}</td>
+
+                                <td>
+                                    {% if not form.initial.has_reportcard %}
+                                        <span class="badge badge-warning">No report card yet</span>
+                                    {% elif form.initial.n_achievements %}
+                                        <span class="badge badge-success text-white">{{ form.initial.n_achievements }} achievement(s)</span>
+                                    {% else %}
+                                        <span class="badge">None</span>
+                                    {% endif %}
+                                </td>
+
+                                <td>
+                                    {% if form.initial.has_reportcard %}
+                                    <a href="{% url 'report-card-ach-grading' pk=form.student.value %}"
+                                       class="btn btn-sm btn-outline {% if form.initial.n_achievements %}btn-secondary{% else %}btn-primary{% endif %}">
+                                        {% if form.initial.n_achievements %}Edit{% else %}Add{% endif %}
+                                    </a>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="alert alert-warning mb-3">
+                    No active students found for this academic year / level{% if selected_dorm != 'Boys & Girls' %} / dorm{% endif %}.
+                </div>
+                {% endif %}
+
+            {# === STEP 1 (index '0'): selection === #}
+            {% else %}
+                <div class="row">
+                    <div class="col-md-8 offset-md-2">
+                        <fieldset class="module aligned mb-4 overflow-visible">
+                            {% for field in wizard.form %}
+                            <div class="form-row flex flex-wrap justify-start gap-4 mb-3">
+                                <div class="mb-1 basis-full md:flex-1">
+                                    {{ field.label }}
+                                    {{ field }}
+                                    <div class="error">{{ field.errors }}</div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </fieldset>
+                    </div>
+                </div>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+<div class="w-full z-20 border-t border-base-300 sticky bottom-0 bg-base-100 p-3 flex gap-2">
+    {% if wizard.steps.prev %}
+    <button name="wizard_goto_step" type="submit" form="rubric-indicator-form" value="{{ wizard.steps.prev }}"
+            class="btn-sm btn-secondary btn rounded-md legitRipple">
+        &laquo; Back
+    </button>
+    {% endif %}
+
+    {% if wizard.steps.current != '1' %}
+    <button type="submit" form="rubric-indicator-form" class="btn-sm btn-primary btn rounded-md legitRipple">
+        Next
+    </button>
+    {% endif %}
+</div>
+
+{% endblock %}

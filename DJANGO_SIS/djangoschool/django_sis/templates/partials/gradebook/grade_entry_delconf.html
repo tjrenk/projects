@@ -155,7 +155,17 @@
         {{ n_scored }} student report(s) have a saved scale for this indicator. Those scales will be deleted
         and the students' scores, grades and descriptions for this rubric will be recalculated.
     </div>
+    {% elif request.resolver_match.url_name == 'achievement-del' %}
+    <div class="card-header">
+        <h2 class="text-xl mb-0"><strong>Are you sure you want to delete this achievement?</strong></h2>
+    </div>
+    <div class="card-body">
+        <p class="text-lg"><strong>Student:</strong> {{ ach.reportcard.student.registration_data.first_name }} {{ ach.reportcard.student.registration_data.last_name|default:"" }}</p>
+        <p class="text-lg"><strong>Period:</strong> {{ ach.reportcard.academic_year }} / {{ ach.reportcard.period.period_name }}{% if ach.reportcard.is_mid %} (Mid){% endif %}</p>
+        <p class="text-lg"><strong>Achievement:</strong></p>
+        <blockquote class="p-4 my-4 border-l-4 border-primary bg-base-200"><q>{{ ach.extra_description }}</q></blockquote>
     {% endif %}
+    
                         {% endif %}
 
                         <form method="post" class="mt-4">

@@ -1,0 +1,14 @@
+<tr>
+    <td>
+        <input type="hidden" name="extra_id" value="{{ ach.id }}">
+        <textarea name="extra_description" rows="2" class="textarea textarea-bordered w-full" required>{{ ach.extra_description|default:"" }}</textarea>
+    </td>
+    <td>
+        <textarea name="extra_notes" rows="2" class="textarea textarea-bordered w-full">{{ ach.extra_notes|default:"" }}</textarea>
+    </td>
+    <td class="text-center">
+        {# hx-swap="delete" ignores the response and removes the row. Nothing is deleted from the database until Save #}
+        <button type="button" class="btn btn-sm btn-error" title="Remove"
+                hx-get="{% url 'achievement-row' %}" hx-target="closest tr" hx-swap="delete">&times;</button>
+    </td>
+</tr>

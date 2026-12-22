@@ -387,6 +387,6 @@ post_save.connect(set_dorm_desc, StudentDormitoryReport)
 pre_save.connect(set_final_narr_desc, ReportcardGrade)
 post_save.connect(set_final_narr_desc, ReportcardGrade)
 
-pre_save.connect(set_extra_grade, StudentReportExtra)
+# pre_save.connect(set_extra_grade, StudentReportExtra)
 
 # pre_save.connect(student_id_gen, Student)

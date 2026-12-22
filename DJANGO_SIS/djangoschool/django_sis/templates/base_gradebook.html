@@ -148,7 +148,7 @@
                     <div class="divider text-base-content/40 menu-title divider-start">Gradebook</div>
 
                     <li class="mb-2">
-                            <details {% if request.resolver_match.url_name|in_list:"grade-entry,student-attendance,report-card,rubric-entry,rubric-indicator-entry,rubric-indicator-grading,rp-comment,extra-report,personal-dev,cpmp-create,dorm-rubric-entry,dorm-indicator-entry,dorm-indicator-grading,rp-narration-create,rb-narration-create,dorm-narration-create,rubric-indicator-create" %}open{% endif %}>
+                            <details {% if request.resolver_match.url_name|in_list:"grade-entry,student-attendance,report-card,rubric-entry,rubric-indicator-entry,rubric-indicator-grading,rp-comment,extra-report,personal-dev,cpmp-create,dorm-rubric-entry,dorm-indicator-entry,dorm-indicator-grading,rp-narration-create,rb-narration-create,dorm-narration-create,rubric-indicator-create,report-card-ach" %}open{% endif %}>
                             <summary><i class="fa-solid fa-keyboard"></i>Data Entry</summary>
                             <ul>
                                 {% if teacher or user.is_staff %}
@@ -199,6 +199,9 @@
                                 {% if dorm_mentor or user.is_staff %}
                                 <li><a class="nav-link {% if request.resolver_match.url_name == 'rubric-indicator-create' %}active{% endif %}" href="{% url 'rubric-indicator-create' %}">Behaviour Report Grading Rubric Indicator Entry</a></li>
                                 {% endif %}
+                                {% if user.is_superuser %}
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'report-card-ach' %}active{% endif %}" href="{% url 'report-card-ach' %}">(BETA) Student Achievement Entry</a></li>
+                                {% endif %}
                                 
                             </ul>
                         </details>
@@ -215,7 +218,7 @@
                     </li>
                     {% endif %}
                     <li class="mb-2">
-                            <details {% if request.resolver_match.url_name|in_list:"grade-entry-table,ge-edit,ge-delete,report-card-table,tc-view,tc-del,teacher-notes-table,teacher-notes-edit,teacher-notes-del,rcard-ledger,pdev-table,pdev-edit,pdev-del,rubric-table,rubric-edit,rubric-delete,report-extra-table,report-extra-edit,report-extra-del,assignment-ledger,dorm-rubric-table,dorm-rubric-edit,dorm-rubric-delete,class-attendance-ledger,hr-monitor-table,student-transcript-select,rp-narration-table,rp-narration-edit,rb-narration-table,rb-narration-edit,rb-narration-del,dorm-narration-table,dorm-narration-edit,dorm-narration-del,rubric-indicator-table,rubric-indicator-del,rubric-indicator-edit" %}open{% endif %}>
+                            <details {% if request.resolver_match.url_name|in_list:"grade-entry-table,ge-edit,ge-delete,report-card-table,tc-view,tc-del,teacher-notes-table,teacher-notes-edit,teacher-notes-del,rcard-ledger,pdev-table,pdev-edit,pdev-del,rubric-table,rubric-edit,rubric-delete,report-extra-table,report-extra-edit,report-extra-del,assignment-ledger,dorm-rubric-table,dorm-rubric-edit,dorm-rubric-delete,class-attendance-ledger,hr-monitor-table,student-transcript-select,rp-narration-table,rp-narration-edit,rb-narration-table,rb-narration-edit,rb-narration-del,dorm-narration-table,dorm-narration-edit,dorm-narration-del,rubric-indicator-table,rubric-indicator-del,rubric-indicator-edit,achievement-table,achievement-edit,achievement-del" %}open{% endif %}>
                             <summary><i class="fa-solid fa-clipboard"></i>Reporting</summary>
                             <ul>
                                 {% if teacher or user.is_staff %}
@@ -274,18 +277,26 @@
                                 <li><a class="nav-link {% if request.resolver_match.url_name == 'dorm-narration-table' or request.resolver_match.url_name == 'dorm-narration-edit' or request.resolver_match.url_name == 'dorm-narration-del' %}active{% endif %}" href="{% url 'dorm-narration-table' %}">Dorm Behaviour Narrative Template Table</a></li>
                                 <li><a class="nav-link {% if request.resolver_match.url_name == 'rubric-indicator-table' or request.resolver_match.url_name == 'rubric-indicator-edit' or request.resolver_match.url_name == 'rubric-indicator-del' %}active{% endif %}" href="{% url 'rubric-indicator-table' %}">Behaviour Report Grading Rubric Indicator Table</a></li>
                                 {% endif %}
+                                {% if user.is_superuser %}
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'achievement-table' or request.resolver_match.url_name == 'achievement-edit' or request.resolver_match.url_name == 'achievement-del' %}active{% endif %}" href="{% url 'achievement-table' %}">(BETA) Student Achievements Table</a></li>
+                                {% endif %}
                             </ul>
                         </details>
                     </li>
+                    
                                     {% if user.is_staff %}
 
                 {% endif %}
                     {% if user.is_superuser %}
-<!--                    <li class="mb-2">-->
-<!--                        <a href="{% url 'midterm-report-select' %}">-->
-<!--                            <i class="fa fa-th"></i>(BETA) Print Report Card-->
-<!--                        </a>-->
-<!--                    </li>-->
+                <!-- <li class="mb-2">
+                        <details {% if request.resolver_match.url_name|in_list:"assignment-avg-wizard,midterm-report-select" %}open{% endif %}>
+                            <summary><i class="fa-solid fa-calculator"></i>Beta (not open to the public)</summary>
+                            <ul>
+                                
+                                <li><a class="nav-link {% if request.resolver_match.url_name == 'midterm-report-select' %}active{% endif %}" href="{% url 'midterm-report-select' %}">Print Report Card</a></li>
+                            </ul>
+                        </details>
+                    </li> -->
                     {% endif %}
                     {% if is_superuser %}
                             <li><a class="nav-link {% if request.resolver_match.url_name == 'assignment_monitor' %}active{% endif %}" href="{% url 'assignment_monitor' %}">Hr Teacher Grade Monitor</a></li>

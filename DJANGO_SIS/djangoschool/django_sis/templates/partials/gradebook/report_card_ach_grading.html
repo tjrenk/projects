@@ -1,0 +1,69 @@
+{% extends "base_gradebook.html" %}
+
+{% block content %}
+<div class="flex-1 card card-compact bg-base-100 shadow-md p-4 mb-4">
+    <div class="collapse-title text-xl font-medium mb-4">Student's Achievements</div>
+
+    <!-- Student Information Header -->
+    <div class="grid grid-cols-5 gap-4 mb-6 p-4 bg-base-200 rounded-lg">
+        <div>
+            <p class="text-gray-600 text-sm"><strong>NIS:</strong></p>
+            <p class="text-lg font-semibold">{{ student.id_number|default:"-" }}</p>
+        </div>
+        <div>
+            <p class="text-gray-600 text-sm"><strong>Nama Siswa:</strong></p>
+            <p class="text-lg font-semibold">{{ student.registration_data.first_name }} {{ student.registration_data.last_name }}</p>
+        </div>
+        <div>
+            <p class="text-gray-600 text-sm"><strong>Tahun Ajaran:</strong></p>
+            <p class="text-lg font-semibold">{{ academic_year.year }}</p>
+        </div>
+        <div>
+            <p class="text-gray-600 text-sm"><strong>Periode / Level:</strong></p>
+            <p class="text-lg font-semibold">{{ period.period_name }}{% if is_mid %} (Mid){% endif %} / {{ level }}</p>
+        </div>
+        <div>
+            <p class="text-gray-600 text-sm"><strong>Kelas:</strong></p>
+            <p class="text-lg font-semibold">{{ kelas }}</p>
+        </div>
+    </div>
+
+    <form method="post">
+        {% csrf_token %}
+
+        {# outside the rows on purpose: these stay when a row is removed, so the view knows what to delete #}
+        {% for ach in achievements %}
+        <input type="hidden" name="shown_id" value="{{ ach.id }}">
+        {% endfor %}
+
+        <div class="table-responsive">
+            <table class="table table-bordered align-middle">
+                <thead class="bg-base-200">
+                    <tr>
+                        <th style="width: 40%;">Achievement Name</th>
+                        <th style="width: 50%;">Description</th>
+                        <th style="width: 10%;"></th>
+                    </tr>
+                </thead>
+                <tbody id="achievement-rows">
+                    {% for ach in achievements %}
+                        {% include "partials/gradebook/achievement_partials/row.html" %}
+                    {% empty %}
+                        {% include "partials/gradebook/achievement_partials/row.html" %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <button type="button" class="btn btn-sm btn-outline btn-primary mt-3"
+                hx-get="{% url 'achievement-row' %}" hx-target="#achievement-rows" hx-swap="beforeend">
+            + Add achievement
+        </button>
+
+        <div class="w-full z-20 border-t border-base-300 sticky bottom-0 bg-base-100 p-3 mt-4 flex gap-2">
+            <a href="{{ back_url }}" class="btn-sm btn-error btn rounded-md legitRipple">Cancel</a>
+            <button type="submit" class="btn btn-primary btn-sm">Save</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

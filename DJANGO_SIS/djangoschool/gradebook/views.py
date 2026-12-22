@@ -6411,6 +6411,156 @@ def set_print_rpc_date(request, pk):
     form = RPCPrintDate(initial={"date": timezone.localdate()})
     return render(request, "partials/gradebook/assignment_avg_partials/rpc_print/rpc_set_print_date.html",
                   {"form": form, "pk": pk})
+                  
+                  
+@method_decorator(role_required('Teachers', 'Leaders'), name='dispatch')
+class ReportCardAchForm(LoginRequiredMixin, SessionWizardView):
+    template_name = "partials/gradebook/report_card_ach.html"
+
+    form_list = [
+        ("0", ReportCardAchSearch),
+        ("1", StudentListFormSet),
+    ]
+
+    def get_form_kwargs(self, step=None):
+        kwargs = super().get_form_kwargs(step)
+        if step == '0':
+            kwargs['user'] = self.request.user
+        return kwargs
+
+    def _get_homeroom_class(self):
+        user = self.request.user
+        return Class.objects.filter(teacher__user=user).first()
+
+    def get_form_initial(self, step):
+        initial = super().get_form_initial(step)
+
+        if step == '1':
+            data0 = self.get_cleaned_data_for_step('0')
+            if not data0:
+                return initial
+
+            # all classmember__ filters in ONE filter() -> same class row
+            students = Student.objects.filter(
+                is_active=True,
+                classmember__is_active=True,
+                classmember__kelas=data0['kelas'],
+                classmember__kelas__academic_year=data0['academic_year'],
+                classmember__kelas__level=data0['level'],
+            ).distinct().order_by('registration_data__first_name', 'registration_data__last_name')
+
+            # {student_id: number of achievements}. A student with a report card but no achievement gets 0,
+            # a student without a report card is not in the dict at all
+            n_achievements = dict(
+                StudentReportcard.objects.filter(
+                    academic_year=data0['academic_year'],
+                    period=data0['period'],
+                    level=data0['level'],
+                    is_mid=data0['is_mid'],
+                ).values('student_id')
+                .annotate(n=Count('studentreportextra', filter=Q(studentreportextra__extra_type='P')))
+                .values_list('student_id', 'n')
+            )
+
+            initial_list = []
+            for student in students:
+                initial_list.append({
+                    'student': student.id,
+                    'has_reportcard': student.id in n_achievements,
+                    'n_achievements': n_achievements.get(student.id, 0),
+                    'is_active': True,
+                })
+            return initial_list
+
+        return initial
+
+    def get_context_data(self, form, **kwargs):
+        context = super().get_context_data(form=form, **kwargs)
+        data0 = self.get_cleaned_data_for_step('0')
+        if self.steps.current == '1' and data0:
+            context.update({
+                'selected_academic_year': data0['academic_year'],
+                'selected_period': data0['period'],
+                'selected_is_mid': data0['is_mid'],
+                'selected_level': data0['level'],
+                'selected_kelas': data0['kelas'],
+            })
+        return context
+
+    def done(self, form_list, **kwargs):
+        # the achievements are saved per student by student_achievement_grading, nothing left to save here
+        return redirect('report-card-ach')
+        
+
+@login_required
+@role_required('Teachers', 'Leaders')
+def student_achievement_grading(request, pk):
+    student = get_object_or_404(Student.objects.select_related('registration_data'), pk=pk)
+
+    # NAMA KEY HARUS SAMA: class ReportCardAchForm -> key wizard_report_card_ach_form
+    wizard_data = request.session.get('wizard_report_card_ach_form', {})
+    step_data = wizard_data.get('step_data', {}).get('0', {})
+
+    def get_id(field):     # session stores values as lists: {'0-level': ['3']}
+        val = step_data.get(f'0-{field}')
+        return val[0] if isinstance(val, list) and val else val
+
+    academic_year = AcademicYear.objects.filter(pk=get_id('academic_year')).first()
+    period = LearningPeriod.objects.filter(pk=get_id('period')).first()
+    level = GradeLevel.objects.filter(pk=get_id('level')).first()
+    is_mid = bool(get_id('is_mid'))     # an unchecked checkbox is not sent at all -> None -> False
+
+    # a homeroom teacher's class field is disabled, and browsers don't send disabled fields:
+    # it's never in the session, so look it up the same way the step 0 form does
+    kelas = None
+    if not (request.user.is_staff or request.user.is_superuser):
+        kelas = Class.objects.filter(teacher__user=request.user).order_by('-academic_year__year').first()
+    if kelas is None:
+        kelas = Class.objects.filter(pk=get_id('kelas')).first()
+
+    if not (academic_year and period and level and kelas):
+        messages.warning(request, "Please choose the academic year, period, level and class first.")
+        return redirect('report-card-ach')
+
+    # the student must be in the selection (stops grading other students by editing the URL)
+    in_selection = ClassMember.objects.filter(
+        student=student, is_active=True, kelas=kelas,
+        kelas__academic_year=academic_year, kelas__level=level,
+    ).exists()
+    if not in_selection:
+        raise Http404("This student is not in the selected academic year / level / class.")
+
+    back_url = f"{reverse('report-card-ach')}?step=1"      # the student list
+
+    reportcard = StudentReportcard.objects.filter(
+        student=student, academic_year=academic_year, period=period, level=level, is_mid=is_mid).first()
+    if reportcard is None:
+        messages.warning(request, f"{student.registration_data.first_name} has no report card for that term yet. Save the grades first.")
+        return HttpResponseRedirect(back_url)
+
+    achievements = StudentReportExtra.objects.filter(reportcard=reportcard, extra_type='P').order_by('id')
+
+    if request.method == 'POST':
+        save_achievements(request, reportcard)
+        messages.success(request, f"Saved achievements for {student.registration_data.first_name}.")
+        return HttpResponseRedirect(back_url)
+
+    return render(request, 'partials/gradebook/report_card_ach_grading.html', {
+        'student': student,
+        'academic_year': academic_year,
+        'period': period,
+        'is_mid': is_mid,
+        'level': level,
+        'kelas': kelas,
+        'achievements': achievements,
+        'back_url': back_url,
+    })
+
+
+@login_required
+def achievement_row(request):
+    """HTMX: one empty row, added to the bottom of the table by the + button"""
+    return render(request, 'partials/gradebook/achievement_partials/row.html')
 
 
 @login_required
@@ -6551,6 +6701,7 @@ def print_midterm_report(request, pk):
     student_class = ClassMember.objects.filter(
         student=student, is_active=True
     ).select_related('kelas').first()
+    
 
     form = RPCPrintDate(request.GET)
     set_date = form.cleaned_data["date"] if form.is_valid() else timezone.localdate()
@@ -6628,7 +6779,7 @@ def print_midterm_report(request, pk):
     # personal_dev = StudentReportExtra.objects.filter(reportcard=reportcard, extra_type='PD')
 
     # E. PRESTASI — leave commented for now
-    # prestasi = StudentReportExtra.objects.filter(reportcard=reportcard, extra_type='P')
+    prestasi = StudentReportExtra.objects.filter(reportcard=reportcard, extra_type='P')
 
     # F. KETIDAKHADIRAN — StudentAttendance, filtered by student + period date range
     attendance = StudentAttendance.objects.filter(
@@ -6839,9 +6990,9 @@ def print_midterm_report(request, pk):
     ]))
     # flowables.append(Spacer(1, 0.4 * cm))
 
-    # D. PENGEMBANGAN DIRI — commented out, no data source wired yet
-    # flowables.append(Paragraph("D. PENGEMBANGAN DIRI", styles['group']))
-    # pd_data = [['No', 'Mata Pelajaran', 'Predikat']]
+    # D. PRESTASI
+    # flowables.append(Paragraph("D. PRESTASI", styles['group']))
+    # pd_data = [['No', 'Mata Pelajaran', 'Keterangan']]
     # for i, pd in enumerate(personal_dev, start=1):
     #     pd_data.append([str(i), pd.extra_notes or '-', pd.extra_description or '-'])
     # pd_table = Table(pd_data, colWidths=[1*cm, 11*cm, 4*cm])
@@ -6850,29 +7001,29 @@ def print_midterm_report(request, pk):
     # flowables.append(Spacer(1, 0.4*cm))
 
     # E. PRESTASI — commented out, no data source wired yet
-    # flowables.append(Paragraph("E. PRESTASI", styles['group']))
-    # prestasi_data = [['No', 'Jenis Kegiatan', 'Predikat']]
-    # for i, p in enumerate(prestasi, start=1):
-    #     prestasi_data.append([str(i), p.extra_notes or '-', p.extra_description or '-'])
-    # prestasi_table = Table(prestasi_data, colWidths=[1*cm, 11*cm, 4*cm])
-    # prestasi_table.setStyle(table_style)
+    # flowables.append(Paragraph("D. PRESTASI", styles['group']))
+    prestasi_data = [['No', 'Jenis Kegiatan', 'Keterangan']]
+    for i, p in enumerate(prestasi, start=1):
+        prestasi_data.append([str(i), p.extra_description or '-', p.extra_notes or '-'])
+    prestasi_table = Table(prestasi_data, colWidths=[1*cm, 11*cm, 4*cm])
+    prestasi_table.setStyle(table_style)
     # flowables.append(prestasi_table)
     # flowables.append(Spacer(1, 0.4*cm))
 
     # D. PRESTASI
     # flowables.append(section_header("C. PRESTASI"))
-    prest_data = [
-        ['No', 'Jenis Kegiatan', 'Keterangan'],
-        ['1', '-', '-'],
-    ]
-    prest_table = Table(prest_data, colWidths=[1.1 * cm, 9.1 * cm, 9.2 * cm], repeatRows=1)
+    # prest_data = [
+    #     ['No', 'Jenis Kegiatan', 'Keterangan'],
+    #     ['1', '-', '-'],
+    # ]
+    prest_table = Table(prestasi_data, colWidths=[1.1 * cm, 9.1 * cm, 9.2 * cm], repeatRows=1)
     prest_table.setStyle(TableStyle(reportc_table_style.getCommands() + [
         ('FONTNAME', (0, 0), (-1, -1), 'arial-narrow'),
         ('FONTSIZE', (0, 0), (-1, -1), 9),
         ('FONTSIZE', (2, 1), (2, -1), 8),  # Keterangan body — keep small
         ('ALIGN', (0, 0), (0, -1), 'CENTER'),
-        ('ALIGN', (1, 1), (1, 1), 'CENTER'),
-        ('ALIGN', (2, 0), (2, -1), 'CENTER'),
+        # ('ALIGN', (1, 1), (1, 1), 'CENTER'),
+        # ('ALIGN', (2, 0), (2, -1), 'CENTER'),
     ]))
     flowables.append(KeepTogether([
         section_header("C. PRESTASI"),
@@ -7083,6 +7234,189 @@ def midterm_report_select(request):
 #         'form': form,
 #         'selected_cpmp': selected_cpmp,
 #     })
+
+def save_achievements(request, reportcard):
+    """Saves the rows of report_card_ach_grading.html, used by student_achievement_grading and achievement_edit"""
+    # every row sends these 3 inputs, so the lists have the same length and order
+    ids = request.POST.getlist('extra_id')                  # '' = new row
+    descriptions = request.POST.getlist('extra_description')
+    notes = request.POST.getlist('extra_notes')
+    shown_ids = request.POST.getlist('shown_id')            # saved rows that were on the page when it opened
+
+    # only this report card's rows can be edited
+    saved = {str(ach.id): ach for ach in StudentReportExtra.objects.filter(reportcard=reportcard, extra_type='P')}
+
+    with transaction.atomic():
+        # was on the page, but its row was removed with the x button -> delete
+        for ach_id, ach in saved.items():
+            if ach_id in shown_ids and ach_id not in ids:
+                ach.delete()
+
+        for ach_id, description, note in zip(ids, descriptions, notes):
+            description = description.strip()
+            if not description:
+                continue
+            if ach_id and ach_id not in saved:              # deleted by someone else in the meantime
+                continue
+            ach = saved[ach_id] if ach_id else StudentReportExtra(reportcard=reportcard, extra_type='P')
+            ach.extra_description = description
+            ach.extra_notes = note.strip()
+            ach.save()
+
+        log_activity(request.user, reportcard.student, 'change',
+                     f"Saved achievements for {reportcard.level} / {reportcard.period}")
+
+
+def achievement_scope(user):
+    """Report cards this user may see: staff -> all, homeroom teacher -> only the students of their own class."""
+    reportcards = StudentReportcard.objects.select_related(
+        'student__registration_data', 'academic_year', 'period', 'level',
+    )
+    if user.is_staff or user.is_superuser:
+        return reportcards
+
+    students = Student.objects.filter(
+        classmember__kelas__teacher__user=user,
+        classmember__is_active=True,
+    )
+    return reportcards.filter(student__in=students)
+
+
+@login_required
+@role_required('Teachers', 'Leaders')
+def achievement_table(request):
+    order_field, sort_by, sort_dir = get_sort_params(request, {
+        'student':        'student__registration_data__first_name',
+        'academic_year':  'academic_year__year',
+        'period':         'period__period_name',
+        'is_mid':         'is_mid',
+        'level':          'level__grade_name',
+        'n_achievements': 'n_achievements',
+    }, default_sort='student', default_dir='asc')
+
+    prestasi = StudentReportExtra.objects.filter(extra_type='P').order_by('id')
+
+    # one row = one report card (one student in one term), only those with at least 1 achievement
+    reportcards = achievement_scope(request.user).annotate(
+        n_achievements=Count('studentreportextra', filter=Q(studentreportextra__extra_type='P')),
+    ).filter(n_achievements__gt=0)
+
+    reportcards = apply_filters(reportcards, request, {
+        'year':   'academic_year_id',
+        'period': 'period_id',
+        'is_mid': 'is_mid',
+        'level':  'level_id',
+    })
+
+    search_query = request.GET.get('q', '')
+    if search_query:
+        reportcards = reportcards.filter(
+            Q(student__registration_data__first_name__icontains=search_query) |
+            Q(student__registration_data__last_name__icontains=search_query) |
+            Q(student__id_number__icontains=search_query) |
+            Q(id__in=prestasi.filter(extra_description__icontains=search_query).order_by().values('reportcard_id'))
+        )
+
+    # sorted column first, then id, so rows with the same value keep the same order on every page
+    # prefetch: loads the achievements of all rows on the page in 1 query -> reportcard.achievements in the template
+    reportcards = reportcards.order_by(order_field, 'id').prefetch_related(
+        Prefetch('studentreportextra_set', queryset=prestasi, to_attr='achievements'))
+
+    pnation_ach = Paginator(reportcards, 10).get_page(request.GET.get('page'))
+
+    return render(request, 'partials/gradebook/achievement_table.html', {
+        'pnation_ach': pnation_ach,
+        'sort_by': sort_by,
+        'sort_dir': sort_dir,
+        'search_query': search_query,
+        'extra_filters': [
+            {
+                'label': 'Academic Year',
+                'param': 'year',
+                'options': [{'id': y.id, 'label': y} for y in AcademicYear.objects.all()],
+                'selected': request.GET.get('year', ''),
+            },
+            {
+                'label': 'Period',
+                'param': 'period',
+                'options': [{'id': p.id, 'label': p} for p in LearningPeriod.objects.filter(period_name__icontains='semester').select_related('academic_year')],
+                'selected': request.GET.get('period', ''),
+            },
+            {
+                'label': 'Term',
+                'param': 'is_mid',
+                'options': [{'id': 'True', 'label': 'Mid'}, {'id': 'False', 'label': 'Final'}],
+                'selected': request.GET.get('is_mid', ''),
+            },
+            {
+                'label': 'Level',
+                'param': 'level',
+                'options': [{'id': lv.id, 'label': lv} for lv in GradeLevel.objects.all()],
+                'selected': request.GET.get('level', ''),
+            },
+        ],
+    })
+
+
+@login_required
+@role_required('Teachers', 'Leaders')
+def achievement_edit(request, pk):
+    """pk = the report card of the clicked row. Same page as student_achievement_grading, without the wizard."""
+    reportcard = get_object_or_404(achievement_scope(request.user), pk=pk)
+    student = reportcard.student
+
+    # back to the same page / sort / filter of the table
+    back_url = request.GET.get('next')      # the form posts to its own URL, so ?next= is still there on save
+    if not (back_url and url_has_allowed_host_and_scheme(
+        back_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    )):
+        back_url = reverse('achievement-table')
+
+    if request.method == 'POST':
+        save_achievements(request, reportcard)
+        messages.success(request, f"Saved achievements for {student.registration_data.first_name}.")
+        return HttpResponseRedirect(back_url)
+
+    # the report card doesn't store the class, so look it up (only shown in the header)
+    member = ClassMember.objects.filter(
+        student=student,
+        kelas__academic_year=reportcard.academic_year,
+        kelas__level=reportcard.level,
+    ).select_related('kelas').order_by('-is_active').first()
+
+    return render(request, 'partials/gradebook/report_card_ach_grading.html', {
+        'student': student,
+        'academic_year': reportcard.academic_year,
+        'period': reportcard.period,
+        'is_mid': reportcard.is_mid,
+        'level': reportcard.level,
+        'kelas': member.kelas if member else '-',
+        'achievements': StudentReportExtra.objects.filter(reportcard=reportcard, extra_type='P').order_by('id'),
+        'back_url': back_url,
+    })
+
+
+@login_required
+@role_required('Teachers', 'Leaders')
+def achievement_del(request, pk):
+    ach = get_object_or_404(achievement_scope(request.user), pk=pk)
+
+    if request.method == 'POST':
+        log_activity(request.user, ach, 'delete', f"Deleted achievement: {ach.extra_description}")
+        ach.delete()
+        messages.success(request, "Achievement deleted.")
+        next_url = request.GET.get('next')      # the confirmation form posts to its own URL, so ?next= is still there
+        if next_url and url_has_allowed_host_and_scheme(
+            next_url,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(next_url)
+        return redirect('achievement-table')
+
+    return render(request, 'partials/gradebook/grade_entry_delconf.html', {'ach': ach})
 
 from django.views.decorators.http import require_POST
 @require_POST
@@ -11138,3 +11472,5 @@ def rubric_indicator_edit(request, pk):
         'indicator': indicator,
         'n_scored': n_scored,
     })
+    
+    
